@@ -161,9 +161,6 @@ def update_endpoint_check(i, status, server_info=None, tools=None):
 
 def delete_endpoint(i):
     with LOCK, dbopen() as d:
-        row = d.execute("SELECT builtin FROM endpoints WHERE id=?", (i,)).fetchone()
-        if not row or row["builtin"]:
-            return False
         return d.execute("DELETE FROM endpoints WHERE id=?", (i,)).rowcount > 0
 
 def get_agent(role):
