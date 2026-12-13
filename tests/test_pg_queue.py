@@ -5,6 +5,13 @@ from sigma import store
 from sigma import pg_store
 
 
+@pytest.fixture(autouse=True)
+def clean_database():
+    store.init()
+    with pg_store._conn() as db:
+        db.execute("TRUNCATE sigma_outbox, sigma_events, sigma_idempotency, sigma_job_leases, sigma_tasks CASCADE")
+
+
 def test_enqueue_is_atomic_and_idempotent():
     store.init()
     contract = {
