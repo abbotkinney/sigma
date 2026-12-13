@@ -34,3 +34,6 @@ body.workspace-expanded .cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
  .result-toolbar{position:sticky;top:-16px;background:#191e25;padding:12px 0;z-index:2}
  body.workspace-expanded .cols{grid-template-columns:1fr}
 }
+
+
+.agent label{display:block;margin-top:10px;color:var(--muted);font-size:11px}.agent input,.agent select{display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:9px 10px;background:#101419;color:#eef2f6;border:1px solid var(--line);border-radius:8px;font:inherit}.agent .key-status{margin-top:10px;color:#d5dbe2}.agent .agent-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.agent .hint{margin:7px 0 0;font-size:10px;overflow-wrap:anywhere}
