@@ -82,7 +82,12 @@ def health():
 
 @app.get("/api/agents")
 def agents():
-    return {role: store.get_agent(role) for role in ("builder", "reviewer")}
+    result = {}
+    for role in ("builder", "reviewer"):
+        config = store.get_agent(role) or {"role": role, "provider": "test"}
+        key_env = config.get("api_key_env") or ""
+        result[role] = {**config, "key_configured": bool(os.getenv(key_env)) if key_env else False}
+    return result
 
 
 @app.put("/api/agents/{role}")
