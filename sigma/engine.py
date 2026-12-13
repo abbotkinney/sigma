@@ -30,7 +30,13 @@ def run(intent,constraints=None,criteria=None,hops=4,rounds=3):
     tid=str(uuid.uuid4());ct=contract(intent,constraints,criteria,hops,rounds);store.save_task(tid,intent,ct);store.event(tid,"INTAKE",{"contract":ct})
     start=time.monotonic();used=0;artifacts=[];reviews=[]
     try:
-        bt=assigned("builder",store.endpoints());rt=assigned("reviewer",store.endpoints())
+        # The deterministic test adapter is fully offline; only real model
+        # adapters are given remote MCP connections and trigger live handshakes.
+        bc=store.get_agent("builder") or {"provider":"test"}
+        rc=store.get_agent("reviewer") or {"provider":"test"}
+        eps=store.endpoints()
+        bt=assigned("builder",eps) if bc.get("provider")!="test" else []
+        rt=assigned("reviewer",eps) if rc.get("provider")!="test" else []
         for n in range(1,ct["policy"]["max_rounds"]+1):
             if time.monotonic()-start>TIMEOUT:raise TimeoutError("Task deadline exceeded")
             if n>1:
