@@ -30,7 +30,7 @@ def validate_endpoint_url(url):
         raise MCPError("MCP endpoint hostname did not resolve") from exc
     for address in addresses:
         ip = ipaddress.ip_address(address.split("%", 1)[0])
-        if not ip.is_global and not (host in ("localhost", "127.0.0.1", "::1") and ip.is_loopback):
+        if not ip.is_global:
             raise MCPError("MCP endpoint resolves to a non-public network address")
     return url
 
