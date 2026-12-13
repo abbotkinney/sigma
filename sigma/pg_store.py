@@ -219,3 +219,24 @@ def heartbeat_task(task_id, token, lease_seconds=60):
 def release_task(task_id, token):
     with _conn() as d:
         d.execute("DELETE FROM sigma_job_leases WHERE task_id=%s AND lease_token=%s", (task_id, token))
+
+
+# Rebind the mutators with lease fencing after queue support is defined.
+def update_task(i, status, result):
+    with _conn() as d:
+        _assert_lease(d, i)
+        changed = d.execute(
+            "UPDATE sigma_tasks SET status=%s,result=%s,updated_at=now() WHERE id=%s",
+            (status, json.dumps(result), i),
+        ).rowcount
+        if changed != 1:
+            raise RuntimeError("Task disappeared before worker update")
+
+def event(i, kind, payload):
+    with _conn() as d:
+        _assert_lease(d, i)
+        d.execute(
+            """INSERT INTO sigma_events(task_id,seq,kind,payload)
+               SELECT %s,COALESCE(MAX(seq),0)+1,%s,%s FROM sigma_events WHERE task_id=%s""",
+            (i, kind, json.dumps(payload, ensure_ascii=False), i),
+        )
