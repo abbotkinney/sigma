@@ -194,5 +194,5 @@ if os.getenv("SIGMA_DATABASE_URL"):
     from . import pg_store as _pg
     for _name in ("init","stamp","save_task","update_task","event","get_task","list_tasks",
                   "put_endpoint","get_endpoint","endpoints","update_endpoint_check","delete_endpoint",
-                  "get_agent","put_agent","list_mcp_events"):
+                  "get_agent","put_agent","list_mcp_events","enqueue_task","claim_task",\n                  "heartbeat_task","release_task","set_worker_lease","clear_worker_lease"):
         globals()[_name] = getattr(_pg, _name)
