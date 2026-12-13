@@ -1,0 +1,62 @@
+from urllib.parse import urlparse
+from fastapi import FastAPI,HTTPException
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel,Field
+from . import store
+from .engine import run
+from .mcp import discover
+app=FastAPI(title="Sigma",description="Model-independent mediation runtime",version="0.1.0")
+store.init()
+app.mount("/static",StaticFiles(directory="sigma/static"),name="static")
+class Task(BaseModel):
+    intent:str=Field(min_length=3,max_length=12000)
+    constraints:list[str]=Field(default_factory=list,max_length=30)
+    acceptance_criteria:list[str]=Field(default_factory=list,max_length=30)
+    max_handoffs:int=Field(default=4,ge=1,le=12)
+    max_rounds:int=Field(default=3,ge=1,le=8)
+class Endpoint(BaseModel):
+    name:str=Field(min_length=1,max_length=100);url:str;auth_env:str|None=None
+    roles:list[str]=Field(default_factory=lambda:["builder"]);enabled:bool=True
+class Agent(BaseModel):
+    provider:str="test";model:str="";base_url:str="https://api.openai.com/v1";api_key_env:str=""
+@app.get("/",response_class=HTMLResponse)
+def home():
+    with open("sigma/static/index.html",encoding="utf8") as f:return f.read()
+@app.get("/api/health")
+def health():return {"ok":True,"name":"Sigma","is_model":False,"version":"0.1.0"}
+@app.get("/api/agents")
+def agents():return {r:store.get_agent(r) for r in ("builder","reviewer")}
+@app.put("/api/agents/{role}")
+def set_agent(role:str,x:Agent):
+    if role not in ("builder","reviewer"):raise HTTPException(404,"Unknown role")
+    if x.provider not in ("test","openai_compatible"):raise HTTPException(400,"Unsupported adapter")
+    return store.put_agent(role,{"role":role,**x.model_dump()})
+@app.get("/api/mcp/endpoints")
+def list_endpoints():return store.endpoints()
+@app.post("/api/mcp/endpoints")
+def add_endpoint(x:Endpoint):
+    p=urlparse(x.url)
+    if p.scheme not in ("http","https") or not p.netloc:raise HTTPException(400,"MCP endpoint must be HTTP(S)")
+    if p.scheme!="https" and p.hostname not in ("localhost","127.0.0.1"):raise HTTPException(400,"Remote MCP endpoints must use HTTPS")
+    if not x.roles or any(r not in ("builder","reviewer") for r in x.roles):raise HTTPException(400,"Roles must be builder and/or reviewer")
+    return store.put_endpoint(x.model_dump())
+@app.post("/api/mcp/endpoints/{eid}/discover")
+def discover_endpoint(eid:str):
+    ep=store.get_endpoint(eid)
+    if not ep:raise HTTPException(404,"Endpoint not found")
+    try:return discover(ep)
+    except Exception as e:raise HTTPException(502,str(e))
+@app.delete("/api/mcp/endpoints/{eid}")
+def delete_endpoint(eid:str):
+    if not store.delete_endpoint(eid):raise HTTPException(404,"Endpoint not found")
+    return {"deleted":True}
+@app.post("/api/tasks")
+def create_task(x:Task):return run(x.intent,x.constraints,x.acceptance_criteria,x.max_handoffs,x.max_rounds)
+@app.get("/api/tasks")
+def tasks():return store.list_tasks()
+@app.get("/api/tasks/{tid}")
+def task(tid:str):
+    x=store.get_task(tid)
+    if not x:raise HTTPException(404,"Task not found")
+    return x

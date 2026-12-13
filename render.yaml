@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: sigma
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: SIGMA_DB_PATH
+        value: /var/data/sigma.db
+      - key: SIGMA_MAX_HANDOFFS
+        value: "4"
+      - key: SIGMA_MAX_ROUNDS
+        value: "3"
+    disk:
+      name: sigma-data
+      mountPath: /var/data
+      sizeGB: 1
