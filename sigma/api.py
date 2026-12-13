@@ -1,15 +1,19 @@
 from urllib.parse import urlparse
+import hashlib
+import json
+import uuid
 import os
 import hmac
 import re
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import store
-from .engine import run
+from .engine import contract, run
 from .mcp import Client, MCPError, discover, validate_endpoint_url
 from .providers import make
 
@@ -206,7 +210,18 @@ def delete_endpoint(eid: str):
 
 
 @app.post("/api/tasks")
-def create_task(config: Task):
+def create_task(config: Task, request: Request):
+    if os.getenv("SIGMA_DATABASE_URL"):
+        contract_data = contract(config.intent, config.constraints, config.acceptance_criteria, config.max_handoffs, config.max_rounds)
+        canonical = json.dumps(config.model_dump(), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        key = request.headers.get("idempotency-key")
+        if key and (len(key) > 200 or not key.strip()):
+            raise HTTPException(400, "Idempotency-Key must be 1-200 nonblank characters")
+        result = store.enqueue_task(str(uuid.uuid4()), config.intent, contract_data, digest, key)
+        if result.get("conflict"):
+            raise HTTPException(409, "Idempotency-Key was already used for a different task request")
+        return JSONResponse(result, status_code=202 if result["status"] == "QUEUED" else 200)
     return run(config.intent, config.constraints, config.acceptance_criteria, config.max_handoffs, config.max_rounds)
 
 
