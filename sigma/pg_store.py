@@ -103,3 +103,119 @@ def put_agent(role,c):
 def list_mcp_events(limit=50):
     limit=min(max(int(limit),1),200)
     with _conn() as d:return [dict(x) for x in d.execute("SELECT task_id,seq,kind,payload,created_at AS created FROM sigma_events WHERE task_id LIKE 'mcp:%' ORDER BY id DESC LIMIT %s",(limit,)).fetchall()]
+
+
+# Durable queue and fenced worker leases. A worker's lease token is scoped to
+# its execution thread; every task mutation checks that token while it is set.
+import threading
+_worker_context = threading.local()
+
+def set_worker_lease(task_id, token):
+    _worker_context.task_id = task_id
+    _worker_context.token = str(token)
+
+def clear_worker_lease():
+    _worker_context.task_id = None
+    _worker_context.token = None
+
+def _assert_lease(d, task_id):
+    active_task = getattr(_worker_context, "task_id", None)
+    token = getattr(_worker_context, "token", None)
+    if active_task is None:
+        return
+    if active_task != task_id or not token:
+        raise RuntimeError("Worker lease context mismatch")
+    row = d.execute(
+        "SELECT 1 FROM sigma_job_leases WHERE task_id=%s AND lease_token=%s AND lease_until>now()",
+        (task_id, token),
+    ).fetchone()
+    if not row:
+        raise RuntimeError("Worker lease expired or was superseded; stale worker write rejected")
+
+def enqueue_task(task_id, intent, contract, request_digest, idempotency_key=None):
+    with _conn() as d:
+        with d.transaction():
+            if idempotency_key:
+                existing = d.execute(
+                    "SELECT task_id,request_digest FROM sigma_idempotency WHERE client_key=%s FOR UPDATE",
+                    (idempotency_key,),
+                ).fetchone()
+                if existing:
+                    if existing["request_digest"] != request_digest:
+                        return {"conflict": True}
+                    return {"task_id": existing["task_id"], "status": "EXISTING"}
+            d.execute(
+                "INSERT INTO sigma_tasks(id,intent,contract,status) VALUES(%s,%s,%s,'QUEUED')",
+                (task_id, intent, json.dumps(contract)),
+            )
+            d.execute(
+                "INSERT INTO sigma_events(task_id,seq,kind,payload) VALUES(%s,1,'INTAKE',%s)",
+                (task_id, json.dumps({"contract": contract})),
+            )
+            d.execute(
+                "INSERT INTO sigma_outbox(topic,aggregate_id,payload) VALUES('task.queued',%s,%s)",
+                (task_id, json.dumps({"task_id": task_id, "status": "QUEUED"})),
+            )
+            if idempotency_key:
+                d.execute(
+                    "INSERT INTO sigma_idempotency(client_key,task_id,request_digest) VALUES(%s,%s,%s)",
+                    (idempotency_key, task_id, request_digest),
+                )
+    return {"task_id": task_id, "status": "QUEUED"}
+
+def claim_task(worker_id, lease_seconds=60):
+    with _conn() as d:
+        with d.transaction():
+            row = d.execute(
+                """SELECT id FROM sigma_tasks
+                   WHERE status='QUEUED'
+                   ORDER BY created_at
+                   FOR UPDATE SKIP LOCKED LIMIT 1"""
+            ).fetchone()
+            if not row:
+                # Recover tasks whose worker lease expired. Locking the task row
+                # ensures only one worker can reclaim it.
+                row = d.execute(
+                    """SELECT t.id FROM sigma_tasks t
+                       JOIN sigma_job_leases l ON l.task_id=t.id
+                       WHERE t.status='RUNNING' AND l.lease_until<=now()
+                       ORDER BY l.lease_until
+                       FOR UPDATE OF t SKIP LOCKED LIMIT 1"""
+                ).fetchone()
+            if not row:
+                return None
+            tid = row["id"]
+            token = str(uuid.uuid4())
+            d.execute(
+                """INSERT INTO sigma_job_leases(task_id,worker_id,lease_token,lease_until,heartbeat_at,attempt)
+                   VALUES(%s,%s,%s,now()+(%s * interval '1 second'),now(),1)
+                   ON CONFLICT(task_id) DO UPDATE SET worker_id=EXCLUDED.worker_id,
+                   lease_token=EXCLUDED.lease_token,lease_until=EXCLUDED.lease_until,
+                   heartbeat_at=now(),attempt=sigma_job_leases.attempt+1""",
+                (tid, worker_id, token, lease_seconds),
+            )
+            d.execute("UPDATE sigma_tasks SET status='RUNNING',updated_at=now() WHERE id=%s", (tid,))
+            d.execute(
+                """INSERT INTO sigma_events(task_id,seq,kind,payload)
+                   SELECT %s,COALESCE(MAX(seq),0)+1,'WORKER_CLAIMED',%s
+                   FROM sigma_events WHERE task_id=%s""",
+                (tid, json.dumps({"worker_id": worker_id}), tid),
+            )
+            task = d.execute("SELECT id,intent,contract FROM sigma_tasks WHERE id=%s", (tid,)).fetchone()
+            return {"task_id": tid, "intent": task["intent"], "contract": task["contract"],
+                    "lease_token": token, "attempt": d.execute(
+                        "SELECT attempt FROM sigma_job_leases WHERE task_id=%s", (tid,)
+                    ).fetchone()["attempt"]}
+
+def heartbeat_task(task_id, token, lease_seconds=60):
+    with _conn() as d:
+        result = d.execute(
+            """UPDATE sigma_job_leases SET lease_until=now()+(%s * interval '1 second'),
+               heartbeat_at=now() WHERE task_id=%s AND lease_token=%s AND lease_until>now()""",
+            (lease_seconds, task_id, token),
+        )
+        return result.rowcount == 1
+
+def release_task(task_id, token):
+    with _conn() as d:
+        d.execute("DELETE FROM sigma_job_leases WHERE task_id=%s AND lease_token=%s", (task_id, token))
