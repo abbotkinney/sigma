@@ -4,6 +4,6 @@ Never store provider or MCP bearer tokens in task contracts, browser storage, en
 
 Use HTTPS for remote MCP endpoints. Assign minimum capabilities to each role and prefer read-only reviewer credentials. MCP tools and agent outputs are untrusted. Tool outputs must never override Sigma policy.
 
-This prototype does not include user authentication, multi-tenant isolation, a human approval UI for consequential external actions, or complete SSRF defenses. Do not expose it publicly with write/deploy/delete/send tools until those controls exist. Restrict outbound network access.
+The preview access code is shared service-wide, not user authentication; there is no multi-tenant isolation. Manual MCP calls require an explicit approval flag from the UI and are recorded in the application event log, but Sigma cannot infer whether a remote tool is destructive. Treat every invocation as potentially consequential. Outbound URL validation rejects non-public DNS addresses and redirects, but DNS rebinding and infrastructure-level routing require network egress controls or a dedicated pinned proxy. Do not expose write/deploy/delete/send tools to untrusted users. Restrict outbound network access.
 
 SQLite is intended for a single-instance prototype. Use managed PostgreSQL and a durable job queue before multi-instance or long-running production use. Application events are append-only through the application API, but are not tamper-proof against an operator with database access.
