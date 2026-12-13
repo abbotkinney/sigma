@@ -50,3 +50,49 @@ def test_endpoint_discovery_metadata_is_persisted(tmp_path, monkeypatch):
     assert result["server_name"] == "Context7 MCP"
     assert result["server_version"] == "1.2.3"
     assert result["tools"][0]["name"] == "search_docs"
+
+
+def test_mcp_manual_tool_call_requires_explicit_approval(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from sigma import api
+
+    monkeypatch.setattr(store, "DB_PATH", str(tmp_path / "sigma-api.db"))
+    store.init()
+    store.put_endpoint({
+        "id": "test-endpoint", "name": "Test MCP", "url": "https://example.com/mcp",
+        "roles": ["builder"], "enabled": True, "operator": "Test operator",
+    })
+    monkeypatch.setenv("SIGMA_ACCESS_TOKEN", "test-secret")
+
+    class FakeClient:
+        def __init__(self, endpoint):
+            self.endpoint = endpoint
+        def initialize(self):
+            return {"serverInfo": {"name": "Fake MCP", "version": "1"}}
+        def tools(self):
+            return [{"name": "lookup", "inputSchema": {"type": "object"}}]
+        def call(self, name, args):
+            return {"content": [{"type": "text", "text": "ok"}], "isError": False}
+
+    monkeypatch.setattr(api, "Client", FakeClient)
+    client = TestClient(api.app)
+    headers = {"X-Sigma-Token": "test-secret"}
+    payload = {"endpoint_id": "test-endpoint", "tool_name": "lookup", "arguments": {"q": "hello"}}
+
+    denied = client.post("/api/mcp/call", json=payload, headers=headers)
+    assert denied.status_code == 400
+
+    approved = client.post("/api/mcp/call", json={**payload, "approved": True}, headers=headers)
+    assert approved.status_code == 200
+    assert approved.json()["result"]["isError"] is False
+    assert approved.json()["server"]["name"] == "Fake MCP"
+
+
+def test_mcp_url_validation_rejects_private_and_http_remote():
+    from sigma.mcp import MCPError, validate_endpoint_url
+    import pytest
+
+    with pytest.raises(MCPError):
+        validate_endpoint_url("http://example.com/mcp")
+    with pytest.raises(MCPError):
+        validate_endpoint_url("https://127.0.0.1/mcp")
