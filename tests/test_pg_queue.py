@@ -1,4 +1,5 @@
 import time
+import os
 import pytest
 
 from sigma import store
@@ -7,6 +8,8 @@ from sigma import pg_store
 
 @pytest.fixture(autouse=True)
 def clean_database():
+    if not os.getenv("SIGMA_DATABASE_URL"):
+        pytest.skip("PostgreSQL integration test requires SIGMA_DATABASE_URL")
     store.init()
     with pg_store._conn() as db:
         db.execute("TRUNCATE sigma_outbox, sigma_events, sigma_idempotency, sigma_job_leases, sigma_tasks CASCADE")
