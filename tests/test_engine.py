@@ -168,7 +168,7 @@ def test_provider_connection_check_uses_configured_adapter(tmp_path, monkeypatch
             assert "Connection check" in messages[-1]["content"]
             return {"content": "SIGMA_CONNECTED", "tool_calls": []}
 
-    monkeypatch.setattr(providers, "make", lambda config: FakeProvider())
+    monkeypatch.setattr(api, "make", lambda config: FakeProvider())
     client = TestClient(api.app)
     response = client.post("/api/agents/builder/check", headers={"X-Sigma-Token": "test-secret"})
     assert response.status_code == 200
