@@ -11,7 +11,7 @@ def call_agent(role,messages,discovered,task):
     for item in discovered:
         if "tool" not in item:continue
         ep,t=item["endpoint"],item["tool"];fn=("mcp_"+ep["id"].replace("-","")[:8]+"_"+t["name"]).replace(".","_")
-        lookup[fn]=(ep,t["name"]);specs.append({"type":"function","function":{"name":fn,"description":(t.get("description") or "")[:900],"parameters":t.get("inputSchema") or {"type":"object","properties":{}}}})
+        lookup[fn]=(ep,t["name"],t);specs.append({"type":"function","function":{"name":fn,"description":(t.get("description") or "")[:900],"parameters":t.get("inputSchema") or {"type":"object","properties":{}}}})
     count=0
     while True:
         res=provider.complete(role,messages,specs);calls=res.get("tool_calls") or []
@@ -22,7 +22,10 @@ def call_agent(role,messages,discovered,task):
             if count>MAX_TOOL_CALLS:raise RuntimeError("Agent exceeded MCP tool-call budget")
             fn=item.get("function",{});name=fn.get("name")
             if name not in lookup:raise RuntimeError("Agent requested an unassigned MCP tool")
-            ep,remote=lookup[name];args=json.loads(fn.get("arguments") or "{}")
+            ep,remote,tool=lookup[name];annotations=tool.get("annotations") or {}
+            if annotations.get("readOnlyHint") is not True or annotations.get("destructiveHint") is True or annotations.get("openWorldHint") is True:
+                raise RuntimeError("MCP tool requires explicit human approval; only tools explicitly annotated read-only are available to autonomous agents")
+            args=json.loads(fn.get("arguments") or "{}")
             store.event(task,"MCP_TOOL_CALL",{"role":role,"endpoint":ep["name"],"tool":remote,"arguments":args})
             c=Client(ep);c.initialize();result=c.call(remote,args)
             messages.append({"role":"tool","tool_call_id":item.get("id"),"content":json.dumps(result,ensure_ascii=False)[:10000]})
