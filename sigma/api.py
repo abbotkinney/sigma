@@ -6,7 +6,7 @@ import os
 import hmac
 import re
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, BackgroundTasks
 from fastapi.responses import JSONResponse
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -209,8 +209,13 @@ def delete_endpoint(eid: str):
     return {"deleted": True}
 
 
+def execute_local_task(task_id, config, contract_data):
+    run(config.intent, config.constraints, config.acceptance_criteria,
+        config.max_handoffs, config.max_rounds, task_id=task_id, contract_data=contract_data)
+
+
 @app.post("/api/tasks")
-def create_task(config: Task, request: Request):
+def create_task(config: Task, request: Request, background_tasks: BackgroundTasks):
     if os.getenv("SIGMA_DATABASE_URL"):
         contract_data = contract(config.intent, config.constraints, config.acceptance_criteria, config.max_handoffs, config.max_rounds)
         canonical = json.dumps(config.model_dump(), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
@@ -222,7 +227,11 @@ def create_task(config: Task, request: Request):
         if result.get("conflict"):
             raise HTTPException(409, "Idempotency-Key was already used for a different task request")
         return JSONResponse(result, status_code=202 if result["status"] == "QUEUED" else 200)
-    return run(config.intent, config.constraints, config.acceptance_criteria, config.max_handoffs, config.max_rounds)
+    contract_data = contract(config.intent, config.constraints, config.acceptance_criteria, config.max_handoffs, config.max_rounds)
+    task_id = str(uuid.uuid4())
+    store.queue_local_task(task_id, config.intent, contract_data)
+    background_tasks.add_task(execute_local_task, task_id, config, contract_data)
+    return JSONResponse({"task_id": task_id, "status": "QUEUED"}, status_code=202)
 
 
 @app.get("/api/tasks")
