@@ -1,14 +1,18 @@
 from urllib.parse import urlparse
-import os, hmac
+import os
+import hmac
+
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+
 from . import store
 from .engine import run
-from .mcp import discover
+from .mcp import Client, MCPError, discover, validate_endpoint_url
 
-app = FastAPI(title="Sigma", description="Model-independent mediation runtime", version="0.1.0")
+app = FastAPI(title="Sigma", description="Model-independent mediation runtime", version="0.2.0")
+
 
 @app.middleware("http")
 async def protect_api(request, call_next):
@@ -17,11 +21,13 @@ async def protect_api(request, call_next):
         supplied = request.headers.get("x-sigma-token", "")
         if not expected or not hmac.compare_digest(expected, supplied):
             from fastapi.responses import JSONResponse
-            return JSONResponse({"detail":"Enter the Sigma preview access code."}, status_code=401)
+            return JSONResponse({"detail": "Enter the Sigma preview access code."}, status_code=401)
     return await call_next(request)
+
 
 store.init()
 app.mount("/static", StaticFiles(directory="sigma/static"), name="static")
+
 
 class Task(BaseModel):
     intent: str = Field(min_length=3, max_length=12000)
@@ -29,6 +35,7 @@ class Task(BaseModel):
     acceptance_criteria: list[str] = Field(default_factory=list, max_length=30)
     max_handoffs: int = Field(default=4, ge=1, le=12)
     max_rounds: int = Field(default=3, ge=1, le=8)
+
 
 class Endpoint(BaseModel):
     name: str = Field(min_length=1, max_length=100)
@@ -38,8 +45,16 @@ class Endpoint(BaseModel):
     description: str = Field(default="User-added MCP endpoint", max_length=500)
     category: str = Field(default="Custom", max_length=80)
     auth_mode: str = Field(default="User configured", max_length=100)
-    roles: list[str] = Field(default_factory=lambda:["builder","reviewer"])
+    roles: list[str] = Field(default_factory=lambda: ["builder", "reviewer"])
     enabled: bool = True
+
+
+class MCPToolCall(BaseModel):
+    endpoint_id: str = Field(min_length=1, max_length=100)
+    tool_name: str = Field(min_length=1, max_length=200)
+    arguments: dict = Field(default_factory=dict)
+    approved: bool = False
+
 
 class Agent(BaseModel):
     provider: str = "test"
@@ -47,72 +62,117 @@ class Agent(BaseModel):
     base_url: str = "https://api.openai.com/v1"
     api_key_env: str = ""
 
+
 @app.get("/", response_class=HTMLResponse)
 def home():
-    with open("sigma/static/index.html", encoding="utf8") as f:
-        return f.read()
+    with open("sigma/static/index.html", encoding="utf8") as file:
+        return file.read()
+
 
 @app.get("/api/health")
 def health():
-    return {"ok":True,"name":"Sigma","is_model":False,"version":"0.1.0"}
+    return {"ok": True, "name": "Sigma", "is_model": False, "version": "0.2.0"}
+
 
 @app.get("/api/agents")
 def agents():
-    return {r:store.get_agent(r) for r in ("builder","reviewer")}
+    return {role: store.get_agent(role) for role in ("builder", "reviewer")}
+
 
 @app.put("/api/agents/{role}")
-def set_agent(role: str, x: Agent):
-    if role not in ("builder","reviewer"):
+def set_agent(role: str, config: Agent):
+    if role not in ("builder", "reviewer"):
         raise HTTPException(404, "Unknown role")
-    if x.provider not in ("test","openai_compatible"):
+    if config.provider not in ("test", "openai_compatible"):
         raise HTTPException(400, "Unsupported adapter")
-    return store.put_agent(role, {"role":role,**x.model_dump()})
+    if config.provider == "openai_compatible" and (not config.model or not config.api_key_env):
+        raise HTTPException(400, "A model identifier and server-side API-key environment variable are required")
+    return store.put_agent(role, {"role": role, **config.model_dump()})
+
 
 @app.get("/api/mcp/endpoints")
 def list_endpoints():
     return store.endpoints()
 
+
 @app.post("/api/mcp/endpoints")
-def add_endpoint(x: Endpoint):
-    p = urlparse(x.url)
-    if p.scheme not in ("http","https") or not p.netloc:
-        raise HTTPException(400, "MCP endpoint must be HTTP(S)")
-    if p.scheme != "https" and p.hostname not in ("localhost","127.0.0.1"):
-        raise HTTPException(400, "Remote MCP endpoints must use HTTPS")
-    if not x.roles or any(r not in ("builder","reviewer") for r in x.roles):
+def add_endpoint(config: Endpoint):
+    try:
+        validate_endpoint_url(config.url)
+    except MCPError as exc:
+        raise HTTPException(400, str(exc)) from exc
+    if not config.roles or any(role not in ("builder", "reviewer") for role in config.roles):
         raise HTTPException(400, "Roles must be builder and/or reviewer")
-    return store.put_endpoint(x.model_dump())
+    return store.put_endpoint(config.model_dump())
+
 
 @app.post("/api/mcp/endpoints/{eid}/discover")
 def discover_endpoint(eid: str):
-    ep = store.get_endpoint(eid)
-    if not ep:
+    endpoint = store.get_endpoint(eid)
+    if not endpoint:
         raise HTTPException(404, "Endpoint not found")
     try:
-        result = discover(ep)
-        tools = [{"name":t.get("name",""),"description":t.get("description","")} for t in result.get("tools",[])]
-        return store.update_endpoint_check(eid, "Connected", result.get("server_info",{}), tools)
-    except Exception as e:
+        result = discover(endpoint)
+        tools = [{"name": tool.get("name", ""), "description": tool.get("description", "")} for tool in result.get("tools", [])]
+        return store.update_endpoint_check(eid, "Connected", result.get("server_info", {}), tools)
+    except Exception as exc:
         store.update_endpoint_check(eid, "Unavailable", {}, [])
-        raise HTTPException(502, "Handshake failed: " + str(e)[:300])
+        raise HTTPException(502, "Handshake failed: " + str(exc)[:300]) from exc
+
+
+@app.post("/api/mcp/call")
+def call_mcp_tool(request: MCPToolCall):
+    if not request.approved:
+        raise HTTPException(400, "Explicit human approval is required before invoking an MCP tool")
+    endpoint = store.get_endpoint(request.endpoint_id)
+    if not endpoint or not endpoint["enabled"]:
+        raise HTTPException(404, "Enabled MCP endpoint not found")
+    try:
+        client = Client(endpoint)
+        handshake = client.initialize()
+        available = client.tools()
+        if not any(tool.get("name") == request.tool_name for tool in available):
+            raise HTTPException(404, "Tool is not currently published by this MCP server")
+        result = client.call(request.tool_name, request.arguments)
+        audit_id = "mcp:" + store.stamp() + ":" + request.endpoint_id
+        store.event(audit_id, "MCP_MANUAL_TOOL_CALL", {
+            "endpoint_id": endpoint["id"],
+            "endpoint": endpoint["name"],
+            "operator": endpoint["operator"],
+            "server": handshake.get("serverInfo", {}),
+            "tool": request.tool_name,
+            "arguments": request.arguments,
+            "result": result,
+            "approved": True,
+        })
+        return {"ok": True, "endpoint": endpoint["name"], "server": handshake.get("serverInfo", {}),
+                "tool": request.tool_name, "result": result, "audit_id": audit_id}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(502, "MCP tool invocation failed: " + str(exc)[:400]) from exc
+
 
 @app.delete("/api/mcp/endpoints/{eid}")
 def delete_endpoint(eid: str):
     if not store.delete_endpoint(eid):
         raise HTTPException(404, "Endpoint not found")
-    return {"deleted":True}
+    return {"deleted": True}
+
 
 @app.post("/api/tasks")
-def create_task(x: Task):
-    return run(x.intent,x.constraints,x.acceptance_criteria,x.max_handoffs,x.max_rounds)
+def create_task(config: Task):
+    return run(config.intent, config.constraints, config.acceptance_criteria, config.max_handoffs, config.max_rounds)
+
 
 @app.get("/api/tasks")
 def tasks():
     return store.list_tasks()
 
+
 @app.get("/api/tasks/{tid}")
 def task(tid: str):
-    x = store.get_task(tid)
-    if not x:
+    result = store.get_task(tid)
+    if not result:
         raise HTTPException(404, "Task not found")
-    return x
+    return result
