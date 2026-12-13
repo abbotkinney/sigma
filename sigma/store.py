@@ -187,3 +187,12 @@ def list_mcp_events(limit=50):
             item["payload"] = json.loads(item["payload"])
             result.append(item)
         return result
+
+# Select the shared PostgreSQL adapter when configured. SQLite remains a local,
+# single-process development fallback; it is never presented as multi-worker storage.
+if os.getenv("SIGMA_DATABASE_URL"):
+    from . import pg_store as _pg
+    for _name in ("init","stamp","save_task","update_task","event","get_task","list_tasks",
+                  "put_endpoint","get_endpoint","endpoints","update_endpoint_check","delete_endpoint",
+                  "get_agent","put_agent","list_mcp_events"):
+        globals()[_name] = getattr(_pg, _name)
