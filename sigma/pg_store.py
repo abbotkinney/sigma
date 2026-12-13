@@ -136,6 +136,7 @@ def enqueue_task(task_id, intent, contract, request_digest, idempotency_key=None
     with _conn() as d:
         with d.transaction():
             if idempotency_key:
+                d.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (idempotency_key,))
                 existing = d.execute(
                     "SELECT task_id,request_digest FROM sigma_idempotency WHERE client_key=%s FOR UPDATE",
                     (idempotency_key,),
@@ -170,7 +171,7 @@ def claim_task(worker_id, lease_seconds=60):
                 """SELECT id FROM sigma_tasks
                    WHERE status='QUEUED'
                    ORDER BY created_at
-                   FOR UPDATE SKIP LOCKED LIMIT 1"""
+                   LIMIT 1 FOR UPDATE SKIP LOCKED"""
             ).fetchone()
             if not row:
                 # Recover tasks whose worker lease expired. Locking the task row
@@ -180,7 +181,7 @@ def claim_task(worker_id, lease_seconds=60):
                        JOIN sigma_job_leases l ON l.task_id=t.id
                        WHERE t.status='RUNNING' AND l.lease_until<=now()
                        ORDER BY l.lease_until
-                       FOR UPDATE OF t SKIP LOCKED LIMIT 1"""
+                       LIMIT 1 FOR UPDATE OF t SKIP LOCKED"""
                 ).fetchone()
             if not row:
                 return None
