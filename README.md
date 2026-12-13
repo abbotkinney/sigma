@@ -10,8 +10,8 @@ python -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
 uvicorn sigma.api:app --reload
-``
-Open http://127.0.0.1:8000. Built-in test agents run without API keys.
+```
+Open http://127.0.0.1:8000. The deterministic demo adapter runs without API keys; it is not an AI provider.
 
 ## Preloaded MCP connections
 On first launch Sigma seeds a small public MCP starter set:
@@ -33,4 +33,4 @@ Outbound MCP requests require HTTPS and public DNS addresses. Non-public destina
 Each role can use the deterministic demo adapter or an OpenAI-compatible chat-completions provider. For real reasoning, configure a model identifier and a server-side API-key environment variable for each role. Provider credentials are read from server environment variables. A future native Sigma runtime can replace either adapter without changing the mediation protocol.
 
 ## Security boundary
-Only use public endpoints you trust. MCP servers receive the prompts and tool arguments routed to them. Tool descriptions and results are untrusted input. The current preview has basic access-code protection, but it is not a hardened multi-tenant service; before unrestricted public use, add stronger SSRF defenses, per-user isolation, approval gates for consequential tools, audit retention and PostgreSQL/job-queue support. See docs/SECURITY.md.
+Only use public endpoints you trust. MCP servers receive the prompts and tool arguments routed to them. Tool descriptions and results are untrusted input. Autonomous agents can invoke only tools explicitly annotated read-only by their MCP server. All other tools require a direct, human-approved invocation in the UI. The preview uses one shared access code, not per-user authentication or tenant isolation. URL checks reject non-public DNS destinations and redirects, but DNS rebinding and infrastructure-level routing still require network egress controls or a pinned proxy. SQLite is single-instance preview storage, not durable multi-instance storage. See docs/SECURITY.md.
