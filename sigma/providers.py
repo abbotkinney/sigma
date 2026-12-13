@@ -1,5 +1,6 @@
 """Replaceable model adapters. Sigma itself is not a model."""
 import json, os, requests
+from .mcp import validate_endpoint_url
 class TestProvider:
     def complete(self,role,messages,tools=None):
         latest=messages[-1].get("content","")
@@ -14,7 +15,10 @@ class OpenAICompatible:
         body={"model":self.c.get("model"),"messages":messages,"temperature":0.1}
         if tools:body["tools"]=tools;body["tool_choice"]="auto"
         base=self.c.get("base_url","").rstrip("/")
-        r=requests.post(base+"/chat/completions",headers={"Authorization":"Bearer "+key},json=body,timeout=90)
+        validate_endpoint_url(base)
+        session=requests.Session();session.trust_env=False
+        r=session.post(base+"/chat/completions",headers={"Authorization":"Bearer "+key},json=body,timeout=90,allow_redirects=False)
+        if 300 <= r.status_code < 400:raise RuntimeError("Model provider redirects are blocked for safety")
         if r.status_code>=400:raise RuntimeError("Model provider HTTP "+str(r.status_code)+": "+r.text[:400])
         m=r.json()["choices"][0]["message"]
         return {"content":m.get("content") or "","tool_calls":m.get("tool_calls") or []}
