@@ -14,8 +14,9 @@ PUBLIC_ENDPOINTS = [
         "operator": "Upstash",
         "description": "Current documentation and examples for programming libraries.",
         "category": "Developer documentation",
-        "auth_mode": "No key configured",
+        "auth_mode": "Optional — may require API key or OAuth; not a no-signup default",
         "roles": ["builder", "reviewer"],
+        "enabled": False,
     },
     {
         "id": "builtin-deepwiki",
@@ -80,10 +81,19 @@ def init():
                 """INSERT OR IGNORE INTO endpoints
                 (id,name,url,auth_env,roles,enabled,created,operator,description,category,auth_mode,status,tools_json,builtin)
                 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,1)""",
-                (ep["id"], ep["name"], ep["url"], None, json.dumps(ep["roles"]), 1,
+                (ep["id"], ep["name"], ep["url"], None, json.dumps(ep["roles"]), int(ep.get("enabled", True)),
                  stamp(), ep["operator"], ep["description"], ep["category"], ep["auth_mode"],
                  "Not checked", "[]")
             )
+
+def queue_local_task(i, intent, contract):
+    """Persist a visible queued task before FastAPI hands it to a background runner."""
+    with LOCK, dbopen() as d:
+        t = stamp()
+        d.execute("INSERT INTO tasks VALUES(?,?,?,?,?,?,?)", (i,intent,json.dumps(contract),"QUEUED",None,t,t))
+        d.execute("INSERT INTO events(task_id,seq,kind,payload,created) VALUES(?,?,?,?,?)",
+                  (i,1,"INTAKE",json.dumps({"contract":contract},ensure_ascii=False),t))
+
 
 def save_task(i, intent, contract):
     with LOCK, dbopen() as d:
