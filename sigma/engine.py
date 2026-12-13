@@ -32,6 +32,9 @@ def call_agent(role,messages,discovered,task):
 def run(intent,constraints=None,criteria=None,hops=4,rounds=3,task_id=None,contract_data=None):
     tid=task_id or str(uuid.uuid4())
     ct=contract_data or contract(intent,constraints,criteria,hops,rounds)
+    if task_id is not None:
+        store.update_task(tid,"RUNNING",None)
+        store.event(tid,"RUNNING",{"stage":"Builder preparing the task contract"})
     if task_id is None:
         store.save_task(tid,intent,ct);store.event(tid,"INTAKE",{"contract":ct})
     start=time.monotonic();used=0;artifacts=[];reviews=[]
@@ -49,6 +52,7 @@ def run(intent,constraints=None,criteria=None,hops=4,rounds=3,task_id=None,contr
                 if used>=ct["policy"]["max_handoffs"]:break
                 used+=1;store.event(tid,"HANDOFF",{"from":"reviewer","to":"builder","count":used,"round":n})
             bm=[{"role":"system","content":"You are Sigma's Builder agent, not the human-facing interface. Follow the contract exactly; no scope expansion, follow-up questions or unsolicited suggestions. Return JSON: status ARTIFACT_READY with artifact and summary, or status BLOCKED."},{"role":"user","content":json.dumps({"contract":ct,"prior_review":reviews[-1] if reviews else None})}]
+            store.event(tid,"BUILDER_STARTED",{"round":n,"stage":"Builder is producing the deliverable"})
             raw=call_agent("builder",bm,bt,tid)
             try:b=json.loads(raw)
             except ValueError:b={"status":"BLOCKED","summary":"Builder output did not satisfy the JSON contract."}
@@ -57,6 +61,7 @@ def run(intent,constraints=None,criteria=None,hops=4,rounds=3,task_id=None,contr
                 out={"status":"BLOCKED","reason":b.get("summary","No valid artifact"),"handoffs":used,"artifacts":artifacts,"reviews":reviews};store.update_task(tid,"BLOCKED",out);store.event(tid,"CLOSED",out);return {"task_id":tid,**out}
             artifact=b["artifact"];artifacts.append(artifact)
             rm=[{"role":"system","content":"You are Sigma's independent Reviewer. Do not modify the artifact. Check only original acceptance criteria and constraints. Do not expand scope or ask the human questions. Return JSON status VERIFIED with decision PASS, REVISION_REQUIRED, or BLOCKED; include findings and summary. Never claim tests ran unless you ran them."},{"role":"user","content":json.dumps({"contract":ct,"artifact":artifact})}]
+            store.event(tid,"REVIEW_STARTED",{"round":n,"stage":"Independent Reviewer is checking the deliverable"})
             raw=call_agent("reviewer",rm,rt,tid)
             try:r=json.loads(raw)
             except ValueError:r={"status":"BLOCKED","decision":"INVALID_REVIEW","findings":["Reviewer output was not valid JSON"],"summary":"Review contract rejected"}
