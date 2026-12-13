@@ -116,7 +116,7 @@ def assigned(role, eps):
                 tools = client.tools()
                 ep = store.update_endpoint_check(
                     ep["id"], "Connected", handshake.get("serverInfo", {}),
-                    [{"name": t.get("name", ""), "description": t.get("description", ""), "inputSchema": t.get("inputSchema", {"type": "object", "properties": {}})} for t in tools],
+                    [{"name": t.get("name", ""), "description": t.get("description", ""), "inputSchema": t.get("inputSchema", {"type": "object", "properties": {}}), "annotations": t.get("annotations", {})} for t in tools],
                 )
                 for tool in tools:
                     out.append({"endpoint": ep, "tool": tool})
