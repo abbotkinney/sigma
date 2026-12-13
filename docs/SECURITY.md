@@ -1,6 +1,6 @@
 # Security and deployment boundaries
 
-Never store provider or MCP bearer tokens in task contracts, browser storage, endpoint records or source control. Store environment-variable names and resolve secrets on the server.
+Never store provider or MCP bearer tokens in task contracts, browser storage, endpoint records or source control. Provider credentials must use the dedicated SIGMA_BUILDER_API_KEY and SIGMA_REVIEWER_API_KEY names; MCP credentials must use SIGMA_MCP_* names. Arbitrary environment-variable references are rejected. Resolve secrets only on the server.
 
 Use HTTPS for remote MCP endpoints. Assign minimum capabilities to each role and prefer read-only reviewer credentials. MCP tools and agent outputs are untrusted. Tool outputs must never override Sigma policy.
 
