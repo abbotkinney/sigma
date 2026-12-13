@@ -11,7 +11,7 @@ python -m venv .venv
 pip install -r requirements.txt
 uvicorn sigma.api:app --reload
 ```
-Open http://127.0.0.1:8000. The deterministic demo adapter runs without API keys; it is not an AI provider.
+Open http://127.0.0.1:8000. The deterministic demo adapter runs without API keys; it is not an AI provider. This local SQLite mode runs tasks synchronously in one API process.
 
 ## Preloaded MCP connections
 On first launch Sigma seeds a small public MCP starter set:
@@ -38,3 +38,18 @@ Each role can use the deterministic demo adapter or an OpenAI-compatible chat-co
 
 ## Security boundary
 Only use public endpoints you trust. MCP servers receive the prompts and tool arguments routed to them. Tool descriptions and results are untrusted input. Autonomous agents can invoke only tools explicitly annotated read-only by their MCP server. All other tools require a direct, human-approved invocation in the UI. The preview uses one shared access code, not per-user authentication or tenant isolation. URL checks reject non-public DNS destinations and redirects, but DNS rebinding and infrastructure-level routing still require network egress controls or a pinned proxy. SQLite is single-instance preview storage, not durable multi-instance storage. The stateless API/worker, PostgreSQL, outbox and Slack/Zapier integration target is documented in `docs/ARCHITECTURE.md` and `docs/WORKER_PROTOCOL.md`. The initial PostgreSQL schema is in `migrations/0001_durable_coordination.sql`; it is a migration foundation, not a claim that the current preview already runs multi-instance. See docs/SECURITY.md.
+
+## PostgreSQL queue and independent workers
+
+Set `SIGMA_DATABASE_URL` to a PostgreSQL connection string on both the API and every worker process. In this mode, `POST /api/tasks` writes a QUEUED task, its intake event, idempotency record (when an `Idempotency-Key` header is supplied), and a queue notification row in one transaction, then returns HTTP 202. Reusing the same key and request returns the original task; reusing it for different input returns HTTP 409.
+
+Run the API and one or more independent workers as separate processes:
+
+```bash
+uvicorn sigma.api:app --host 0.0.0.0 --port 8000
+python -m sigma.worker
+```
+
+Workers claim jobs with PostgreSQL `FOR UPDATE SKIP LOCKED`, renew expiring leases, and can reclaim work after a worker disappears. Every worker task/event write is fenced by its current lease token, so an expired worker cannot overwrite the replacement worker's state. The worker is safe to run in multiple instances; PostgreSQL is the shared source of truth. Configure the same database URL and model-provider environment variables on each process. Do not point production workers at the local SQLite file.
+
+The PostgreSQL queue integration tests run against a temporary PostgreSQL service in GitHub Actions. This implementation does not provision a database or change the Render preview deployment.
