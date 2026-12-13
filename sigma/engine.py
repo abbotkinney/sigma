@@ -29,8 +29,11 @@ def call_agent(role,messages,discovered,task):
             store.event(task,"MCP_TOOL_CALL",{"role":role,"endpoint":ep["name"],"tool":remote,"arguments":args})
             c=Client(ep);c.initialize();result=c.call(remote,args)
             messages.append({"role":"tool","tool_call_id":item.get("id"),"content":json.dumps(result,ensure_ascii=False)[:10000]})
-def run(intent,constraints=None,criteria=None,hops=4,rounds=3):
-    tid=str(uuid.uuid4());ct=contract(intent,constraints,criteria,hops,rounds);store.save_task(tid,intent,ct);store.event(tid,"INTAKE",{"contract":ct})
+def run(intent,constraints=None,criteria=None,hops=4,rounds=3,task_id=None,contract_data=None):
+    tid=task_id or str(uuid.uuid4())
+    ct=contract_data or contract(intent,constraints,criteria,hops,rounds)
+    if task_id is None:
+        store.save_task(tid,intent,ct);store.event(tid,"INTAKE",{"contract":ct})
     start=time.monotonic();used=0;artifacts=[];reviews=[]
     try:
         # The deterministic test adapter is fully offline; only real model
