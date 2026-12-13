@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from . import store
 from .engine import run
 from .mcp import Client, MCPError, discover, validate_endpoint_url
+from .providers import make
 
 app = FastAPI(title="Sigma", description="Model-independent mediation runtime", version="0.2.0")
 
@@ -98,6 +99,35 @@ def set_agent(role: str, config: Agent):
     return store.put_agent(role, {"role": role, **config.model_dump()})
 
 
+@app.post("/api/agents/{role}/check")
+def check_agent(role: str):
+    if role not in ("builder", "reviewer"):
+        raise HTTPException(404, "Unknown role")
+    config = store.get_agent(role)
+    if not config:
+        raise HTTPException(404, "Agent configuration not found")
+    try:
+        provider = make(config)
+        result = provider.complete(role, [
+            {"role": "system", "content": "You are checking a provider connection. Reply with exactly SIGMA_CONNECTED and nothing else."},
+            {"role": "user", "content": "Connection check."},
+        ])
+        response = (result.get("content") or "").strip()
+        if not response:
+            raise RuntimeError("Provider returned an empty response")
+        demo = config.get("provider", "test") == "test"
+        return {
+            "ok": True,
+            "role": role,
+            "provider": config.get("provider", "test"),
+            "model": config.get("model") or ("Deterministic demo adapter" if demo else "Configured model"),
+            "demo": demo,
+            "message": "Demo adapter is responding; this is not an AI connection." if demo else "Model provider returned a response.",
+        }
+    except Exception as exc:
+        raise HTTPException(502, "Provider check failed: " + str(exc)[:300]) from exc
+
+
 @app.get("/api/mcp/endpoints")
 def list_endpoints():
     return store.endpoints()
@@ -123,7 +153,7 @@ def discover_endpoint(eid: str):
         raise HTTPException(404, "Endpoint not found")
     try:
         result = discover(endpoint)
-        tools = [{"name": tool.get("name", ""), "description": tool.get("description", ""), "inputSchema": tool.get("inputSchema", {"type": "object", "properties": {}})} for tool in result.get("tools", [])]
+        tools = [{"name": tool.get("name", ""), "description": tool.get("description", ""), "inputSchema": tool.get("inputSchema", {"type": "object", "properties": {}}), "annotations": tool.get("annotations", {})} for tool in result.get("tools", [])]
         return store.update_endpoint_check(eid, "Connected", result.get("server_info", {}), tools)
     except Exception as exc:
         store.update_endpoint_check(eid, "Unavailable", {}, [])
