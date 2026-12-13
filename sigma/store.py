@@ -1,6 +1,6 @@
 import json, os, sqlite3, threading, uuid
 from datetime import datetime, timezone
-from .config import DB_PATH
+from .config import DB_PATH, agent_config
 LOCK=threading.RLock()
 def stamp(): return datetime.now(timezone.utc).isoformat()
 def dbopen():
@@ -15,7 +15,7 @@ def init():
         CREATE TABLE IF NOT EXISTS agents(role TEXT PRIMARY KEY,config TEXT,updated TEXT);
         """)
         for role in ("builder","reviewer"):
-            d.execute("INSERT OR IGNORE INTO agents VALUES(?,?,?)",(role,json.dumps({"role":role,"provider":"test","model":"","base_url":"https://api.openai.com/v1","api_key_env":""}),stamp()))
+            d.execute("INSERT OR IGNORE INTO agents VALUES(?,?,?)",(role,json.dumps(agent_config(role)),stamp()))
 def save_task(i,intent,contract):
     with LOCK,dbopen() as d:
         t=stamp(); d.execute("INSERT INTO tasks VALUES(?,?,?,?,?,?,?)",(i,intent,json.dumps(contract),"RUNNING",None,t,t))
