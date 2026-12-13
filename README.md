@@ -11,15 +11,15 @@ python -m venv .venv
 pip install -r requirements.txt
 uvicorn sigma.api:app --reload
 ```
-Open http://127.0.0.1:8000. The deterministic demo adapter runs without API keys; it is not an AI provider. This local SQLite mode runs tasks synchronously in one API process.
+Open http://127.0.0.1:8000. The deterministic demo adapter runs without API keys; it is not an AI provider. Local SQLite mode returns immediately with HTTP 202 and runs the task in a FastAPI background task, exposing live task events to the UI. It is a single-process preview mode, not a durable worker queue.
 
 ## Preloaded MCP connections
 On first launch Sigma seeds a small public MCP starter set:
-- Context7 (Upstash): programming-library documentation.
+- Context7 (Upstash): optional programming-library documentation endpoint.
 - DeepWiki (Cognition): public repository research.
 - Microsoft Learn (Microsoft): official technical documentation.
 
-These are candidates, not assumed-live connections. The UI identifies the listed operator and purpose, then shows the server-reported name/version, tool names, and handshake status only after a successful MCP initialize + tools/list request. Public endpoints may be rate-limited, change, or become unavailable. Users can remove any entry with × and add it again or register a custom Streamable HTTP endpoint.
+DeepWiki and Microsoft Learn are preloaded as public, no-signup candidates. Context7 is preloaded disabled because anonymous access is not guaranteed and may require an API key or OAuth. These are candidates, not assumed-live connections. The UI identifies the listed operator and purpose, then shows the server-reported name/version, tool names, and handshake status only after a successful MCP initialize + tools/list request. Public endpoints may be rate-limited, change, or become unavailable. Users can remove any entry with × and add it again or register a custom Streamable HTTP endpoint.
 
 Custom credentials are referenced by server environment-variable name and are never stored in browser state. The UI keeps operator identity separate from the server's self-reported MCP identity.
 
@@ -37,7 +37,7 @@ Each Builder and Reviewer card has a **Test connection** action. It sends a mini
 Each role can use the deterministic demo adapter or an OpenAI-compatible chat-completions provider. For real reasoning, configure a model identifier and a server-side API-key environment variable for each role. Provider credentials are read from dedicated server environment variables (SIGMA_BUILDER_API_KEY and SIGMA_REVIEWER_API_KEY). MCP bearer credentials must use SIGMA_MCP_* variables; arbitrary environment variable names are rejected to prevent credential exfiltration. A future native Sigma runtime can replace either adapter without changing the mediation protocol.
 
 ## Security boundary
-Only use public endpoints you trust. MCP servers receive the prompts and tool arguments routed to them. Tool descriptions and results are untrusted input. Autonomous agents can invoke only tools explicitly annotated read-only by their MCP server. All other tools require a direct, human-approved invocation in the UI. The preview uses one shared access code, not per-user authentication or tenant isolation. URL checks reject non-public DNS destinations and redirects, but DNS rebinding and infrastructure-level routing still require network egress controls or a pinned proxy. SQLite is single-instance preview storage, not durable multi-instance storage. The stateless API/worker, PostgreSQL, outbox and Slack/Zapier integration target is documented in `docs/ARCHITECTURE.md` and `docs/WORKER_PROTOCOL.md`. The initial PostgreSQL schema is in `migrations/0001_durable_coordination.sql`; it is a migration foundation, not a claim that the current preview already runs multi-instance. See docs/SECURITY.md.
+Only use public endpoints you trust. MCP servers receive the prompts and tool arguments routed to them. Tool descriptions and results are untrusted input. Autonomous agents can invoke only tools explicitly annotated read-only by their MCP server. All other tools require a direct, human-approved invocation in the UI. The preview uses one shared access code, not per-user authentication or tenant isolation. URL checks reject non-public DNS destinations and redirects, but DNS rebinding and infrastructure-level routing still require network egress controls or a pinned proxy. SQLite is single-instance preview storage, not durable multi-instance storage. The local preview queues work in a FastAPI background task; the PostgreSQL mode uses the durable worker queue. The stateless API/worker, PostgreSQL, outbox and Slack/Zapier integration target is documented in `docs/ARCHITECTURE.md` and `docs/WORKER_PROTOCOL.md`. The initial PostgreSQL schema is in `migrations/0001_durable_coordination.sql`; it is a migration foundation, not a claim that the current preview already runs multi-instance. See docs/SECURITY.md.
 
 ## PostgreSQL queue and independent workers
 
