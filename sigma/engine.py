@@ -16,6 +16,7 @@ def call_agent(role,messages,discovered,task):
     while True:
         res=provider.complete(role,messages,specs);calls=res.get("tool_calls") or []
         if not calls:return res.get("content","")
+        messages.append({"role":"assistant","content":res.get("content") or "","tool_calls":calls})
         for item in calls:
             count+=1
             if count>MAX_TOOL_CALLS:raise RuntimeError("Agent exceeded MCP tool-call budget")
@@ -24,7 +25,6 @@ def call_agent(role,messages,discovered,task):
             ep,remote=lookup[name];args=json.loads(fn.get("arguments") or "{}")
             store.event(task,"MCP_TOOL_CALL",{"role":role,"endpoint":ep["name"],"tool":remote,"arguments":args})
             c=Client(ep);c.initialize();result=c.call(remote,args)
-            messages.append({"role":"assistant","content":res.get("content") or "","tool_calls":calls})
             messages.append({"role":"tool","tool_call_id":item.get("id"),"content":json.dumps(result,ensure_ascii=False)[:10000]})
 def run(intent,constraints=None,criteria=None,hops=4,rounds=3):
     tid=str(uuid.uuid4());ct=contract(intent,constraints,criteria,hops,rounds);store.save_task(tid,intent,ct);store.event(tid,"INTAKE",{"contract":ct})
