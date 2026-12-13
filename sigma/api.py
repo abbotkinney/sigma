@@ -113,7 +113,7 @@ def discover_endpoint(eid: str):
         raise HTTPException(404, "Endpoint not found")
     try:
         result = discover(endpoint)
-        tools = [{"name": tool.get("name", ""), "description": tool.get("description", "")} for tool in result.get("tools", [])]
+        tools = [{"name": tool.get("name", ""), "description": tool.get("description", ""), "inputSchema": tool.get("inputSchema", {"type": "object", "properties": {}})} for tool in result.get("tools", [])]
         return store.update_endpoint_check(eid, "Connected", result.get("server_info", {}), tools)
     except Exception as exc:
         store.update_endpoint_check(eid, "Unavailable", {}, [])
