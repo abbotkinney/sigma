@@ -86,6 +86,9 @@ def test_mcp_manual_tool_call_requires_explicit_approval(tmp_path, monkeypatch):
     assert approved.status_code == 200
     assert approved.json()["result"]["isError"] is False
     assert approved.json()["server"]["name"] == "Fake MCP"
+    audit = client.get("/api/mcp/audit", headers=headers)
+    assert audit.status_code == 200
+    assert audit.json()[0]["payload"]["tool"] == "lookup"
 
 
 def test_mcp_url_validation_rejects_private_and_http_remote():
