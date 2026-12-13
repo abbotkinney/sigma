@@ -120,6 +120,11 @@ def discover_endpoint(eid: str):
         raise HTTPException(502, "Handshake failed: " + str(exc)[:300]) from exc
 
 
+@app.get("/api/mcp/audit")
+def mcp_audit():
+    return store.list_mcp_events(100)
+
+
 @app.post("/api/mcp/call")
 def call_mcp_tool(request: MCPToolCall):
     if not request.approved:
@@ -145,7 +150,7 @@ def call_mcp_tool(request: MCPToolCall):
             "result": result,
             "approved": True,
         })
-        return {"ok": True, "endpoint": endpoint["name"], "server": handshake.get("serverInfo", {}),
+        return {"ok": not bool(result.get("isError", False)), "endpoint": endpoint["name"], "server": handshake.get("serverInfo", {}),
                 "tool": request.tool_name, "result": result, "audit_id": audit_id}
     except HTTPException:
         raise
