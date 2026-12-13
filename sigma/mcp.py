@@ -1,5 +1,6 @@
 """Small MCP Streamable HTTP client; secrets are resolved server-side."""
 import json, os, uuid, requests
+from . import store
 class MCPError(RuntimeError): pass
 class Client:
     def __init__(self,ep):
@@ -40,7 +41,10 @@ def assigned(role,eps):
     for ep in eps:
         if ep["enabled"] and role in ep["roles"]:
             try:
-                c=Client(ep);c.initialize()
-                for t in c.tools():out.append({"endpoint":ep,"tool":t})
-            except Exception as e:out.append({"endpoint":ep,"error":str(e)})
+                c=Client(ep);handshake=c.initialize();tools=c.tools()
+                ep=store.update_endpoint_check(ep["id"],"Connected",handshake.get("serverInfo",{}),[{"name":t.get("name",""),"description":t.get("description","")} for t in tools])
+                for t in tools:out.append({"endpoint":ep,"tool":t})
+            except Exception as e:
+                store.update_endpoint_check(ep["id"],"Unavailable",{},[])
+                out.append({"endpoint":ep,"error":str(e)})
     return out
