@@ -1,6 +1,7 @@
 from urllib.parse import urlparse
 import os
 import hmac
+import re
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
@@ -85,8 +86,15 @@ def set_agent(role: str, config: Agent):
         raise HTTPException(404, "Unknown role")
     if config.provider not in ("test", "openai_compatible"):
         raise HTTPException(400, "Unsupported adapter")
-    if config.provider == "openai_compatible" and (not config.model or not config.api_key_env):
-        raise HTTPException(400, "A model identifier and server-side API-key environment variable are required")
+    if config.provider == "openai_compatible":
+        if not config.model:
+            raise HTTPException(400, "A model identifier is required")
+        if config.api_key_env != "SIGMA_" + role.upper() + "_API_KEY":
+            raise HTTPException(400, "Use the dedicated SIGMA_" + role.upper() + "_API_KEY server variable")
+        try:
+            validate_endpoint_url(config.base_url)
+        except MCPError as exc:
+            raise HTTPException(400, "Model API base URL rejected: " + str(exc)) from exc
     return store.put_agent(role, {"role": role, **config.model_dump()})
 
 
@@ -97,6 +105,8 @@ def list_endpoints():
 
 @app.post("/api/mcp/endpoints")
 def add_endpoint(config: Endpoint):
+    if config.auth_env and not re.fullmatch(r"SIGMA_MCP_[A-Z0-9_]{1,80}", config.auth_env):
+        raise HTTPException(400, "MCP credentials must use a SIGMA_MCP_* environment variable")
     try:
         validate_endpoint_url(config.url)
     except MCPError as exc:
