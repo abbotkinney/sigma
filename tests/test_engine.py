@@ -96,3 +96,25 @@ def test_mcp_url_validation_rejects_private_and_http_remote():
         validate_endpoint_url("http://example.com/mcp")
     with pytest.raises(MCPError):
         validate_endpoint_url("https://127.0.0.1/mcp")
+
+
+def test_agent_mcp_tool_calls_require_read_only_annotation(monkeypatch):
+    from sigma.engine import call_agent
+
+    class FakeProvider:
+        def complete(self, role, messages, tools=None):
+            return {"content": "", "tool_calls": [{
+                "id": "call-1",
+                "function": {"name": "mcp_test_lookup", "arguments": "{}"},
+            }]}
+
+    monkeypatch.setattr("sigma.engine.make", lambda config: FakeProvider())
+    monkeypatch.setattr("sigma.engine.store.get_agent", lambda role: {"provider": "test"})
+    monkeypatch.setattr("sigma.engine.store.event", lambda *args: None)
+    discovered = [{
+        "endpoint": {"id": "test", "name": "Test MCP"},
+        "tool": {"name": "lookup", "description": "Lookup", "inputSchema": {"type": "object"}},
+    }]
+    import pytest
+    with pytest.raises(RuntimeError, match="explicit human approval"):
+        call_agent("builder", [{"role": "user", "content": "go"}], discovered, "task")
