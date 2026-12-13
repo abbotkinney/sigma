@@ -51,3 +51,22 @@ def test_claim_reclaim_and_stale_worker_fencing():
     pg_store.event("lease-task", "CURRENT_WORKER", {})
     pg_store.clear_worker_lease()
     assert any(e["kind"] == "CURRENT_WORKER" for e in pg_store.get_task("lease-task")["events"])
+
+
+def test_independent_worker_executes_queued_task():
+    from sigma.worker import process_one
+
+    store.init()
+    contract = {
+        "intent": "Create a short welcome message",
+        "constraints": [],
+        "acceptance_criteria": [],
+        "policy": {"max_handoffs": 2, "max_rounds": 2,
+                   "human_approval_required_for_external_side_effects": True},
+    }
+    pg_store.enqueue_task("worker-run-task", "Create a short welcome message",
+                          contract, "worker-run-digest")
+    assert process_one() is True
+    record = pg_store.get_task("worker-run-task")
+    assert record["status"] == "COMPLETED"
+    assert record["events"][-1]["kind"] == "CLOSED"
