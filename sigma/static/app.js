@@ -2,9 +2,10 @@ const PROVIDERS={
  openai:{label:"OpenAI",base:"https://api.openai.com/v1"},
  openrouter:{label:"OpenRouter · multi-model",base:"https://openrouter.ai/api/v1"},
  groq:{label:"Groq",base:"https://api.groq.com/openai/v1"},
- gemini:{label:"Google Gemini",base:"https://generativelanguage.googleapis.com/v1beta/openai"},
  together:{label:"Together AI",base:"https://api.together.ai/v1"},
  deepseek:{label:"DeepSeek",base:"https://api.deepseek.com"},
+ fireworks:{label:"Fireworks AI",base:"https://api.fireworks.ai/inference/v1"},
+ cerebras:{label:"Cerebras",base:"https://api.cerebras.ai/v1"},
  custom:{label:"Custom OpenAI-compatible",base:""}
 };
 let sigmaToken=sessionStorage.getItem("sigma_access")||"";
