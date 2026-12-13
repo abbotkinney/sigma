@@ -23,8 +23,14 @@ These are candidates, not assumed-live connections. The UI identifies the listed
 
 Custom credentials are referenced by server environment-variable name and are never stored in browser state. The UI keeps operator identity separate from the server's self-reported MCP identity.
 
+## MCP tool execution
+
+After a successful discovery handshake, each published tool appears with its input schema. A user can open the schema, enter JSON arguments, and explicitly approve an invocation. Sigma re-handshakes immediately before calling the named tool, verifies that the server still publishes it, and writes an append-only application audit event containing the operator, server identity, tool, arguments, result, and approval flag. Tool calls are never silently executed merely because an endpoint was discovered.
+
+Outbound MCP requests require HTTPS and public DNS addresses. Non-public destinations and redirects are rejected. This is defense-in-depth, not a substitute for network-level egress controls or a full DNS-pinning proxy.
+
 ## Replaceable agents
-Each role can use the deterministic test adapter or an OpenAI-compatible chat-completions provider. Provider credentials are read from server environment variables. A future native Sigma runtime can replace either adapter without changing the mediation protocol.
+Each role can use the deterministic demo adapter or an OpenAI-compatible chat-completions provider. For real reasoning, configure a model identifier and a server-side API-key environment variable for each role. Provider credentials are read from server environment variables. A future native Sigma runtime can replace either adapter without changing the mediation protocol.
 
 ## Security boundary
 Only use public endpoints you trust. MCP servers receive the prompts and tool arguments routed to them. Tool descriptions and results are untrusted input. The current preview has basic access-code protection, but it is not a hardened multi-tenant service; before unrestricted public use, add stronger SSRF defenses, per-user isolation, approval gates for consequential tools, audit retention and PostgreSQL/job-queue support. See docs/SECURITY.md.
