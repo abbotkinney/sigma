@@ -150,3 +150,42 @@ def test_agent_credentials_cannot_reference_arbitrary_environment_secrets(tmp_pa
         "auth_env": "SIGMA_ACCESS_TOKEN", "roles": ["builder"],
     })
     assert bad_mcp_secret.status_code == 400
+
+
+def test_provider_connection_check_uses_configured_adapter(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from sigma import api
+    from sigma import providers
+
+    monkeypatch.setattr(store, "DB_PATH", str(tmp_path / "sigma-provider-check.db"))
+    store.init()
+    monkeypatch.setenv("SIGMA_ACCESS_TOKEN", "test-secret")
+    store.put_agent("builder", {"role": "builder", "provider": "openai_compatible", "model": "fake-model", "base_url": "https://api.example.com/v1", "api_key_env": "SIGMA_BUILDER_API_KEY"})
+
+    class FakeProvider:
+        def complete(self, role, messages, tools=None):
+            assert role == "builder"
+            assert "Connection check" in messages[-1]["content"]
+            return {"content": "SIGMA_CONNECTED", "tool_calls": []}
+
+    monkeypatch.setattr(providers, "make", lambda config: FakeProvider())
+    client = TestClient(api.app)
+    response = client.post("/api/agents/builder/check", headers={"X-Sigma-Token": "test-secret"})
+    assert response.status_code == 200
+    assert response.json()["ok"] is True
+    assert response.json()["demo"] is False
+    assert response.json()["model"] == "fake-model"
+
+
+def test_provider_connection_check_marks_demo_as_non_ai(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from sigma import api
+
+    monkeypatch.setattr(store, "DB_PATH", str(tmp_path / "sigma-demo-check.db"))
+    store.init()
+    monkeypatch.setenv("SIGMA_ACCESS_TOKEN", "test-secret")
+    client = TestClient(api.app)
+    response = client.post("/api/agents/builder/check", headers={"X-Sigma-Token": "test-secret"})
+    assert response.status_code == 200
+    assert response.json()["demo"] is True
+    assert "not an AI" in response.json()["message"]
