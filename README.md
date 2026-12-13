@@ -1,5 +1,36 @@
 # Sigma
 
-Sigma is a model-independent mediation runtime. It coordinates independent agent runtimes through bounded, structured handoffs and returns auditable deliverables to a human. Sigma is not an AI model.
+Sigma is not an AI model. It is a model-independent mediation runtime: the mirror between human intent and independent intelligence systems.
 
-The initial implementation is developed on a feature branch; see the project documentation there.
+The human defines the objective. Sigma preserves that intent as a task contract, routes work to independent Builder and Reviewer agents, enforces bounded handoffs, records artifacts and findings, and decides when the task closes.
+
+## Run
+```bash
+python -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+uvicorn sigma.api:app --reload
+```
+Open http://127.0.0.1:8000. The deterministic demo adapter runs without API keys; it is not an AI provider.
+
+## Preloaded MCP connections
+On first launch Sigma seeds a small public MCP starter set:
+- Context7 (Upstash): programming-library documentation.
+- DeepWiki (Cognition): public repository research.
+- Microsoft Learn (Microsoft): official technical documentation.
+
+These are candidates, not assumed-live connections. The UI identifies the listed operator and purpose, then shows the server-reported name/version, tool names, and handshake status only after a successful MCP initialize + tools/list request. Public endpoints may be rate-limited, change, or become unavailable. Users can remove any entry with × and add it again or register a custom Streamable HTTP endpoint.
+
+Custom credentials are referenced by server environment-variable name and are never stored in browser state. The UI keeps operator identity separate from the server's self-reported MCP identity.
+
+## MCP tool execution
+
+After a successful discovery handshake, each published tool appears with its input schema. A user can open the schema, enter JSON arguments, and explicitly approve an invocation. Sigma re-handshakes immediately before calling the named tool, verifies that the server still publishes it, and writes an append-only application audit event containing the operator, server identity, tool, arguments, result, and approval flag. Tool calls are never silently executed merely because an endpoint was discovered.
+
+Outbound MCP requests require HTTPS and public DNS addresses. Non-public destinations and redirects are rejected. This is defense-in-depth, not a substitute for network-level egress controls or a full DNS-pinning proxy.
+
+## Replaceable agents
+Each role can use the deterministic demo adapter or an OpenAI-compatible chat-completions provider. For real reasoning, configure a model identifier and a server-side API-key environment variable for each role. Provider credentials are read from dedicated server environment variables (SIGMA_BUILDER_API_KEY and SIGMA_REVIEWER_API_KEY). MCP bearer credentials must use SIGMA_MCP_* variables; arbitrary environment variable names are rejected to prevent credential exfiltration. A future native Sigma runtime can replace either adapter without changing the mediation protocol.
+
+## Security boundary
+Only use public endpoints you trust. MCP servers receive the prompts and tool arguments routed to them. Tool descriptions and results are untrusted input. Autonomous agents can invoke only tools explicitly annotated read-only by their MCP server. All other tools require a direct, human-approved invocation in the UI. The preview uses one shared access code, not per-user authentication or tenant isolation. URL checks reject non-public DNS destinations and redirects, but DNS rebinding and infrastructure-level routing still require network egress controls or a pinned proxy. SQLite is single-instance preview storage, not durable multi-instance storage. See docs/SECURITY.md.
