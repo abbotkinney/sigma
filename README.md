@@ -14,12 +14,15 @@ uvicorn sigma.api:app --reload
 Open http://127.0.0.1:8000. The deterministic demo adapter runs without API keys; it is not an AI provider. Local SQLite mode returns immediately with HTTP 202 and runs the task in a FastAPI background task, exposing live task events to the UI. It is a single-process preview mode, not a durable worker queue.
 
 ## Preloaded MCP connections
-On first launch Sigma seeds a small public MCP starter set:
-- Context7 (Upstash): optional programming-library documentation endpoint.
-- DeepWiki (Cognition): public repository research.
-- Microsoft Learn (Microsoft): official technical documentation.
+On first launch Sigma seeds a curated public MCP starter set:
+- DeepWiki (Cognition): public GitHub repository research.
+- Microsoft Learn (Microsoft): official Microsoft and Azure documentation and code samples.
+- OpenAI Developer Docs (OpenAI): official API, MCP, Codex, and developer documentation.
+- Cloudflare Docs (Cloudflare): Workers, networking, security, and edge documentation.
+- Communicate Developer Docs (Communicate): public API guide and OpenAPI overview.
+- Context7 (Upstash): optional programming-library documentation endpoint, disabled by default because anonymous access is not guaranteed.
 
-DeepWiki and Microsoft Learn are preloaded as public, no-signup candidates. Context7 is preloaded disabled because anonymous access is not guaranteed and may require an API key or OAuth. These are candidates, not assumed-live connections. The UI identifies the listed operator and purpose, then shows the server-reported name/version, tool names, and handshake status only after a successful MCP initialize + tools/list request. Public endpoints may be rate-limited, change, or become unavailable. Users can remove any entry with × and add it again or register a custom Streamable HTTP endpoint.
+The first five are public documentation/research candidates; endpoint operators can change availability, rate limits, or access requirements. Context7 stays disabled until credentials or anonymous access are deliberately configured. These are candidates, not assumed-live connections. The UI identifies the listed operator and purpose, then shows the server-reported name/version, tool names, and handshake status only after a successful MCP initialize + tools/list request. Public endpoints may be rate-limited, change, or become unavailable. Users can remove any entry with × and add it again or register a custom Streamable HTTP endpoint.
 
 Custom credentials are referenced by server environment-variable name and are never stored in browser state. The UI keeps operator identity separate from the server's self-reported MCP identity.
 
