@@ -172,3 +172,18 @@ def put_agent(role, c):
     with LOCK, dbopen() as d:
         d.execute("INSERT OR REPLACE INTO agents VALUES(?,?,?)", (role,json.dumps(c),stamp()))
     return get_agent(role)
+
+
+def list_mcp_events(limit=50):
+    limit = min(max(int(limit), 1), 200)
+    with LOCK, dbopen() as d:
+        rows = d.execute(
+            "SELECT task_id,seq,kind,payload,created FROM events WHERE task_id LIKE 'mcp:%' ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            item["payload"] = json.loads(item["payload"])
+            result.append(item)
+        return result
