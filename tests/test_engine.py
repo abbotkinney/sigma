@@ -121,3 +121,32 @@ def test_agent_mcp_tool_calls_require_read_only_annotation(monkeypatch):
     import pytest
     with pytest.raises(RuntimeError, match="explicit human approval"):
         call_agent("builder", [{"role": "user", "content": "go"}], discovered, "task")
+
+
+def test_agent_credentials_cannot_reference_arbitrary_environment_secrets(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from sigma import api
+
+    monkeypatch.setattr(store, "DB_PATH", str(tmp_path / "sigma-secrets.db"))
+    store.init()
+    monkeypatch.setenv("SIGMA_ACCESS_TOKEN", "test-secret")
+    client = TestClient(api.app)
+    headers = {"X-Sigma-Token": "test-secret"}
+
+    bad_key = client.put("/api/agents/builder", headers=headers, json={
+        "provider": "openai_compatible", "model": "model-x",
+        "base_url": "https://api.openai.com/v1", "api_key_env": "SIGMA_ACCESS_TOKEN",
+    })
+    assert bad_key.status_code == 400
+
+    bad_url = client.put("/api/agents/builder", headers=headers, json={
+        "provider": "openai_compatible", "model": "model-x",
+        "base_url": "http://example.com/v1", "api_key_env": "SIGMA_BUILDER_API_KEY",
+    })
+    assert bad_url.status_code == 400
+
+    bad_mcp_secret = client.post("/api/mcp/endpoints", headers=headers, json={
+        "name": "Leak test", "url": "https://example.com/mcp",
+        "auth_env": "SIGMA_ACCESS_TOKEN", "roles": ["builder"],
+    })
+    assert bad_mcp_secret.status_code == 400
