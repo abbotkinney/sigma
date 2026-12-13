@@ -76,6 +76,9 @@ def init():
                 d.execute(f"ALTER TABLE endpoints ADD COLUMN {name} {decl}")
         for role in ("builder", "reviewer"):
             d.execute("INSERT OR IGNORE INTO agents VALUES(?,?,?)", (role, json.dumps(agent_config(role)), stamp()))
+        # Existing preview databases may already contain Context7 as enabled.
+        d.execute("UPDATE endpoints SET enabled=0, auth_mode=? WHERE id='builtin-context7'",
+                  ("Optional — may require API key or OAuth; not a no-signup default",))
         for ep in PUBLIC_ENDPOINTS:
             d.execute(
                 """INSERT OR IGNORE INTO endpoints
