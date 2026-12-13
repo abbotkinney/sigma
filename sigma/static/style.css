@@ -37,3 +37,24 @@ body.workspace-expanded .cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 
 
 .agent label{display:block;margin-top:10px;color:var(--muted);font-size:11px}.agent input,.agent select{display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:9px 10px;background:#101419;color:#eef2f6;border:1px solid var(--line);border-radius:8px;font:inherit}.agent .key-status{margin-top:10px;color:#d5dbe2}.agent .agent-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.agent .hint{margin:7px 0 0;font-size:10px;overflow-wrap:anywhere}
+
+/* MCP point catalogue */
+.point-catalog{margin:14px 0;padding:12px;background:#131820;border:1px solid #343e49;border-radius:12px}
+.point-catalog>summary{font-weight:700;font-size:13px;cursor:pointer}
+.point-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(150px,.55fr);gap:8px;margin:12px 0}
+.point-filters input,.point-filters select{min-width:0;padding:9px 10px;background:#101419;color:var(--text);border:1px solid var(--line);border-radius:8px}
+.point-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.point-card{min-width:0;padding:12px;border:1px solid #333e49;border-radius:10px;background:#171d25}
+.point-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.point-top b,.point-top small{display:block}
+.point-top b{font-size:12px}
+.point-top small,.point-auth{font-size:10px;color:var(--muted)}
+.point-state{font-size:9px;white-space:nowrap;padding:3px 6px;border:1px solid #4a5664;border-radius:20px}
+.point-ready{color:#a8d9bb}.point-adapter{color:#e4c78d}
+.point-card p{font-size:11px;line-height:1.45;margin:8px 0;color:#d2d9e1}
+.point-auth{display:block;line-height:1.4}
+.point-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px}
+.point-actions a{font-size:10px;color:#b8cce0;text-decoration:none}
+.point-actions button{font-size:10px;padding:6px 8px}
+.point-added,.point-adapter-note{font-size:9px;color:var(--muted)}
+@media(max-width:650px){.point-grid{grid-template-columns:1fr}.point-filters{grid-template-columns:1fr}}
