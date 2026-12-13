@@ -1,4 +1,5 @@
 from urllib.parse import urlparse
+import os, hmac
 from fastapi import FastAPI,HTTPException
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -7,6 +8,16 @@ from . import store
 from .engine import run
 from .mcp import discover
 app=FastAPI(title="Sigma",description="Model-independent mediation runtime",version="0.1.0")
+
+@app.middleware("http")
+async def protect_api(request, call_next):
+    if request.url.path.startswith("/api/") and request.url.path != "/api/health":
+        expected=os.getenv("SIGMA_ACCESS_TOKEN","")
+        supplied=request.headers.get("x-sigma-token","")
+        if not expected or not hmac.compare_digest(expected,supplied):
+            from fastapi.responses import JSONResponse
+            return JSONResponse({"detail":"Enter the Sigma preview access code."},status_code=401)
+    return await call_next(request)
 store.init()
 app.mount("/static",StaticFiles(directory="sigma/static"),name="static")
 class Task(BaseModel):
