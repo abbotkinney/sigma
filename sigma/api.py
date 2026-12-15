@@ -82,9 +82,13 @@ def _connect_builtin_endpoint(endpoint):
             }
             for tool in result.get("tools", [])
         ]
+        if not tools:
+            raise RuntimeError("MCP server completed initialization but published no tools")
         store.update_endpoint_check(endpoint["id"], "Connected", result.get("server_info", {}), tools)
-    except Exception:
+        print(f"[sigma] MCP {endpoint['name']}: Connected · {len(tools)} tools")
+    except Exception as exc:
         store.update_endpoint_check(endpoint["id"], "Unavailable", {}, [])
+        print(f"[sigma] MCP {endpoint['name']}: Unavailable · {str(exc)[:180]}")
 
 
 async def _bootstrap_builtin_endpoints():
