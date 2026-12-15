@@ -71,8 +71,8 @@ class Client:
             return {}
         if "text/event-stream" in response.headers.get("content-type", ""):
             payload = None
-            for event in response.text.split("\\n\\n"):
-                data = "\\n".join(line[5:].strip() for line in event.splitlines() if line.startswith("data:"))
+            for event in response.text.split("\n\n"):
+                data = "\n".join(line[5:].strip() for line in event.splitlines() if line.startswith("data:"))
                 if not data:
                     continue
                 try:
