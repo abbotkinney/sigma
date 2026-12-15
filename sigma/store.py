@@ -8,6 +8,17 @@ LOCK = threading.RLock()
 # a server connected after a successful MCP initialize + tools/list handshake.
 PUBLIC_ENDPOINTS = [
     {
+        "id": "builtin-context7",
+        "name": "Context7",
+        "url": "https://mcp.context7.com/mcp",
+        "operator": "Upstash",
+        "description": "Current documentation and examples for programming libraries.",
+        "category": "Developer documentation",
+        "auth_mode": "Optional · may require an API key",
+        "roles": ["builder", "reviewer"],
+        "enabled": False,
+    },
+    {
         "id": "builtin-deepwiki",
         "name": "DeepWiki",
         "url": "https://mcp.deepwiki.com/mcp",
@@ -92,13 +103,13 @@ def init():
             )
         for ep in PUBLIC_ENDPOINTS:
             d.execute(
-                """UPDATE endpoints SET name=?,url=?,roles=?,enabled=1,operator=?,description=?,category=?,auth_mode=?
+                """UPDATE endpoints SET name=?,url=?,roles=?,enabled=?,operator=?,description=?,category=?,auth_mode=?
                    WHERE id=? AND builtin=1""",
-                (ep["name"], ep["url"], json.dumps(ep["roles"]), ep["operator"], ep["description"],
+                (ep["name"], ep["url"], json.dumps(ep["roles"]), int(ep.get("enabled", True)), ep["operator"], ep["description"],
                  ep["category"], ep["auth_mode"], ep["id"])
             )
         d.execute(
-            "DELETE FROM endpoints WHERE builtin=1 AND id NOT IN (?,?,?)",
+            "DELETE FROM endpoints WHERE builtin=1 AND id NOT IN (?,?,?,?)",
             tuple(ep["id"] for ep in PUBLIC_ENDPOINTS),
         )
 
