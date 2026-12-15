@@ -10,7 +10,7 @@ class TestProvider:
 class OpenAICompatible:
     def __init__(self,c):self.c=c
     def complete(self,role,messages,tools=None):
-        env=self.c.get("api_key_env","");key=os.getenv(env) if env else None
+        env=self.c.get("api_key_env","");key=(os.getenv(env) if env else None) or os.getenv("SIGMA_MODEL_API_KEY")
         if not key:raise RuntimeError("Provider key environment variable is not configured: "+str(env))
         body={"model":self.c.get("model"),"messages":messages,"temperature":0.1}
         if tools:body["tools"]=tools;body["tool_choice"]="auto"
