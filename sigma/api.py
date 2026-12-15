@@ -1,4 +1,5 @@
 from urllib.parse import urlparse
+import asyncio
 import hashlib
 import json
 import uuid
@@ -66,6 +67,35 @@ async def protect_api(request, call_next):
 
 store.init()
 app.mount("/static", StaticFiles(directory="sigma/static"), name="static")
+
+
+def _connect_builtin_endpoint(endpoint):
+    try:
+        result = discover(endpoint)
+        tools = [
+            {
+                "name": tool.get("name", ""),
+                "description": tool.get("description", ""),
+                "inputSchema": tool.get("inputSchema", {"type": "object", "properties": {}}),
+                "annotations": tool.get("annotations", {}),
+            }
+            for tool in result.get("tools", [])
+        ]
+        store.update_endpoint_check(endpoint["id"], "Connected", result.get("server_info", {}), tools)
+    except Exception:
+        store.update_endpoint_check(endpoint["id"], "Unavailable", {}, [])
+
+
+async def _bootstrap_builtin_endpoints():
+    endpoints = [ep for ep in store.endpoints() if ep.get("builtin") and ep.get("enabled")]
+    await asyncio.gather(*(asyncio.to_thread(_connect_builtin_endpoint, ep) for ep in endpoints))
+
+
+@app.on_event("startup")
+async def connect_default_endpoints():
+    # Public, keyless MCP integrations connect automatically. The UI reads
+    # their real handshake status; no manual "Check" action is required.
+    asyncio.create_task(_bootstrap_builtin_endpoints())
 
 
 class Task(BaseModel):
