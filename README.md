@@ -8,6 +8,10 @@ The human defines the objective. Sigma preserves that intent as a task contract,
 
 Sigma is the single human-facing mediator; CHIRP interpretation and signal generation remain specialist capabilities owned by Ghost-SDR and RTT-Ping. The current implementation status, boundaries, and integration sequence are documented in [`docs/CHIRP-MEDIATION-INTEGRATION.md`](docs/CHIRP-MEDIATION-INTEGRATION.md). This is an architecture plan, not a claim that a CHIRP LLM is trained or connected today.
 
+## Access and preview bootstrap
+
+The browser UI reads `GET /api/health` before deciding whether to show the access-code gate. If `SIGMA_ACCESS_TOKEN` is configured, API requests require that token. If no access token and no server-side model/MCP credentials are configured, the app opens in clearly labeled demo mode so a fresh preview is not permanently locked behind an unset password. If model or MCP credentials exist without an access token, the API fails closed with HTTP 503 and the UI explains the missing server configuration. Never expose a model or MCP credential in the browser.
+
 ## Run
 ```bash
 python -m venv .venv
