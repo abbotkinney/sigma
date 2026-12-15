@@ -122,3 +122,12 @@ A later small task-specific fine-tune or classifier can help with profile select
 - Every step records agent/tool identity, schema/profile version, provenance, confidence, approval, and result.
 - Unknown or invalid inputs remain unresolved and cannot trigger transmission.
 - Automated tests pass. Hardware/over-the-air claims remain separate and require later real-world validation.
+
+## Dictionary and governance ownership
+
+- **Dechirping** owns the credited CHIRP dictionary, candidate research, source attribution, experiments, and raw evidence. Unverified complex candidates remain valid research records.
+- **Oscar** evaluates dictionary provenance, schema completeness, evidence hashes, verification claims, and resource eligibility. Its result is an assessment, not permission.
+- **Phonecian Supervisor** remains the sole authority for grants, leases, revocation, and privileged execution.
+- **Venice Kernel** may later place and execute bounded work only after the relevant evidence and authorization gates have passed.
+
+The dictionary and Oscar review contracts are documented in [Dechirping](https://github.com/abbotkinney/Dechirping/blob/main/research/DICTIONARY.md) and [Oscar](https://github.com/abbotkinney/oscar-resolve/blob/main/docs/CHIRP-DICTIONARY-REVIEW.md). The cross-project Kernel boundary is in [kernal/docs/CHIRP_DICTIONARY_INTEGRATION.md](https://github.com/abbotkinney/kernal/blob/main/docs/CHIRP_DICTIONARY_INTEGRATION.md).
