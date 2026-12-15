@@ -21,16 +21,16 @@ uvicorn sigma.api:app --reload
 ```
 Open http://127.0.0.1:8000. The deterministic demo adapter runs without API keys; it is not an AI provider. Local SQLite mode returns immediately with HTTP 202 and runs the task in a FastAPI background task, exposing live task events to the UI. It is a single-process preview mode, not a durable worker queue.
 
-## Preloaded MCP connections
-On first launch Sigma seeds a curated public MCP starter set:
-- DeepWiki (Cognition): public GitHub repository research.
-- Microsoft Learn (Microsoft): official Microsoft and Azure documentation and code samples.
-- OpenAI Developer Docs (OpenAI): official API, MCP, Codex, and developer documentation.
-- Cloudflare Docs (Cloudflare): Workers, networking, security, and edge documentation.
-- Communicate Developer Docs (Communicate): public API guide and OpenAPI overview.
-- Context7 (Upstash): optional programming-library documentation endpoint, disabled by default because anonymous access is not guaranteed.
+## Preloaded MCP connections (automatic)
 
-The first five are public documentation/research candidates; endpoint operators can change availability, rate limits, or access requirements. Context7 stays disabled until credentials or anonymous access are deliberately configured. These are candidates, not assumed-live connections. The UI identifies the listed operator and purpose, then shows the server-reported name/version, tool names, and handshake status only after a successful MCP initialize + tools/list request. Public endpoints may be rate-limited, change, or become unavailable. Users can remove any entry with × and add it again or register a custom Streamable HTTP endpoint.
+On first launch Sigma installs a small verified public starter set and automatically connects the enabled services at startup:
+- DeepWiki (Cognition): public GitHub repository research; no API key required.
+- Microsoft Learn (Microsoft): official Microsoft documentation and code samples; no API key required.
+- OpenAI Developer Docs (OpenAI): official developer documentation; public read-only service.
+
+Context7 (Upstash) remains preloaded but disabled because anonymous access is not guaranteed. No user action is needed for the three enabled integrations. Sigma negotiates the MCP protocol, calls `tools/list`, and stores the server-reported identity and tool schemas automatically. The UI polls while startup checks are running and displays the actual connection state. An endpoint is never labelled Connected until the handshake succeeds; failed endpoints are marked Unavailable.
+
+The built-in documentation tools are available to configured real-model agents as read-only tools. Sigma also accepts tools explicitly annotated read-only by custom MCP servers. Unannotated or potentially destructive tools are not exposed to autonomous agents; they remain subject to explicit human approval in the manual tool interface.
 
 Custom credentials are referenced by server environment-variable name and are never stored in browser state. The UI keeps operator identity separate from the server's self-reported MCP identity.
 

@@ -14,7 +14,7 @@ PUBLIC_ENDPOINTS = [
         "operator": "Upstash",
         "description": "Current documentation and examples for programming libraries.",
         "category": "Developer documentation",
-        "auth_mode": "Optional — may require API key or OAuth; not a no-signup default",
+        "auth_mode": "Optional · may require an API key",
         "roles": ["builder", "reviewer"],
         "enabled": False,
     },
@@ -23,50 +23,33 @@ PUBLIC_ENDPOINTS = [
         "name": "DeepWiki",
         "url": "https://mcp.deepwiki.com/mcp",
         "operator": "Cognition",
-        "description": "Explore and ask questions about public GitHub repositories.",
+        "description": "Search and read generated technical documentation for public GitHub repositories.",
         "category": "Repository research",
-        "auth_mode": "Public endpoint",
+        "auth_mode": "Public · no API key required",
         "roles": ["builder", "reviewer"],
+        "enabled": True,
     },
     {
         "id": "builtin-ms-learn",
         "name": "Microsoft Learn",
         "url": "https://learn.microsoft.com/api/mcp",
         "operator": "Microsoft",
-        "description": "Search official Microsoft technical documentation and code samples.",
+        "description": "Search official Microsoft documentation and code samples.",
         "category": "Technical reference",
-        "auth_mode": "Public endpoint — no authentication required",
+        "auth_mode": "Public · no API key required",
         "roles": ["builder", "reviewer"],
+        "enabled": True,
     },
     {
         "id": "builtin-openai-docs",
         "name": "OpenAI Developer Docs",
         "url": "https://developers.openai.com/mcp",
         "operator": "OpenAI",
-        "description": "Search and read official OpenAI API, MCP, Codex, and developer documentation.",
+        "description": "Search and read official OpenAI developer documentation.",
         "category": "Technical reference",
-        "auth_mode": "Public endpoint — no authentication required",
+        "auth_mode": "Public · no API key required",
         "roles": ["builder", "reviewer"],
-    },
-    {
-        "id": "builtin-cloudflare-docs",
-        "name": "Cloudflare Docs",
-        "url": "https://docs.mcp.cloudflare.com/mcp",
-        "operator": "Cloudflare",
-        "description": "Search and read Cloudflare developer documentation for Workers, networking, security, and edge services.",
-        "category": "Technical reference",
-        "auth_mode": "Public documentation endpoint — live handshake verifies access",
-        "roles": ["builder", "reviewer"],
-    },
-    {
-        "id": "builtin-communicate-docs",
-        "name": "Communicate Developer Docs",
-        "url": "https://communicate.so/mcp",
-        "operator": "Communicate",
-        "description": "Read the public developer guide, API overview, and support documentation.",
-        "category": "API reference",
-        "auth_mode": "Public endpoint — no account or API key listed",
-        "roles": ["builder", "reviewer"],
+        "enabled": True,
     },
 ]
 
@@ -118,6 +101,18 @@ def init():
                  stamp(), ep["operator"], ep["description"], ep["category"], ep["auth_mode"],
                  "Not checked", "[]")
             )
+        for ep in PUBLIC_ENDPOINTS:
+            d.execute(
+                """UPDATE endpoints SET name=?,url=?,roles=?,enabled=?,operator=?,description=?,category=?,auth_mode=?
+                   WHERE id=? AND builtin=1""",
+                (ep["name"], ep["url"], json.dumps(ep["roles"]), int(ep.get("enabled", True)), ep["operator"], ep["description"],
+                 ep["category"], ep["auth_mode"], ep["id"])
+            )
+        d.execute(
+            "DELETE FROM endpoints WHERE builtin=1 AND id NOT IN (?,?,?,?)",
+            tuple(ep["id"] for ep in PUBLIC_ENDPOINTS),
+        )
+
 
 def queue_local_task(i, intent, contract):
     """Persist a visible queued task before FastAPI hands it to a background runner."""

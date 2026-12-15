@@ -1,4 +1,5 @@
 from urllib.parse import urlparse
+import asyncio
 import hashlib
 import json
 import uuid
@@ -17,7 +18,8 @@ from .engine import contract, run
 from .mcp import Client, MCPError, discover, validate_endpoint_url
 from .providers import make
 
-app = FastAPI(title="Sigma", description="Model-independent mediation runtime", version="0.2.0")
+app = FastAPI(title="Sigma", description="Model-independent mediation runtime", version="0.3.0")
+_BOOTSTRAP_TASK = None
 
 
 def auth_mode():
@@ -68,6 +70,40 @@ store.init()
 app.mount("/static", StaticFiles(directory="sigma/static"), name="static")
 
 
+def _connect_builtin_endpoint(endpoint):
+    try:
+        result = discover(endpoint)
+        tools = [
+            {
+                "name": tool.get("name", ""),
+                "description": tool.get("description", ""),
+                "inputSchema": tool.get("inputSchema", {"type": "object", "properties": {}}),
+                "annotations": tool.get("annotations", {}),
+            }
+            for tool in result.get("tools", [])
+        ]
+        if not tools:
+            raise RuntimeError("MCP server completed initialization but published no tools")
+        store.update_endpoint_check(endpoint["id"], "Connected", result.get("server_info", {}), tools)
+        print(f"[sigma] MCP {endpoint['name']}: Connected · {len(tools)} tools")
+    except Exception as exc:
+        store.update_endpoint_check(endpoint["id"], "Unavailable", {}, [])
+        print(f"[sigma] MCP {endpoint['name']}: Unavailable · {str(exc)[:180]}")
+
+
+async def _bootstrap_builtin_endpoints():
+    endpoints = [ep for ep in store.endpoints() if ep.get("builtin") and ep.get("enabled")]
+    await asyncio.gather(*(asyncio.to_thread(_connect_builtin_endpoint, ep) for ep in endpoints))
+
+
+@app.on_event("startup")
+async def connect_default_endpoints():
+    global _BOOTSTRAP_TASK
+    # Public, keyless MCP integrations connect automatically. The UI reads
+    # their real handshake status; no manual "Check" action is required.
+    _BOOTSTRAP_TASK = asyncio.create_task(_bootstrap_builtin_endpoints())
+
+
 class Task(BaseModel):
     intent: str = Field(min_length=3, max_length=12000)
     constraints: list[str] = Field(default_factory=list, max_length=30)
@@ -115,7 +151,7 @@ def health():
         "ok": True,
         "name": "Sigma",
         "is_model": False,
-        "version": "0.2.0",
+        "version": "0.3.0",
         "auth_mode": mode,
         "auth_required": mode == "protected",
         "auth_setup_required": mode == "misconfigured",

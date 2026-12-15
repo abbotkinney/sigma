@@ -4,13 +4,31 @@ from . import store
 from .config import MAX_HANDOFFS,MAX_ROUNDS,TIMEOUT,MAX_TOOL_CALLS
 from .mcp import assigned,Client
 from .providers import make
+
+BUILTIN_READ_ONLY_TOOLS = {
+    "builtin-deepwiki": {"ask_wiki_question", "ask_question", "read_wiki_contents", "read_wiki_structure"},
+    "builtin-ms-learn": {"microsoft_docs_search", "microsoft_docs_fetch", "microsoft_code_sample_search"},
+    "builtin-openai-docs": {"search_openai_docs", "fetch_openai_doc"},
+}
+
+
+def is_safe_read_tool(endpoint, tool):
+    annotations = tool.get("annotations") or {}
+    if annotations.get("readOnlyHint") is True and annotations.get("destructiveHint") is not True:
+        return True
+    allowed = BUILTIN_READ_ONLY_TOOLS.get(endpoint.get("id"), set()) if endpoint.get("builtin") else set()
+    return tool.get("name") in allowed
 def contract(intent,constraints,criteria,hops,rounds):
     return {"intent":intent,"constraints":constraints or ["Do not expand scope beyond the original intent.","Do not claim unperformed work is complete."],"acceptance_criteria":criteria or ["Produce a concrete deliverable.","Evaluate the deliverable against the original intent and constraints."],"policy":{"max_handoffs":min(max(1,hops),MAX_HANDOFFS),"max_rounds":min(max(1,rounds),MAX_ROUNDS),"human_approval_required_for_external_side_effects":True}}
 def call_agent(role,messages,discovered,task):
-    cfg=store.get_agent(role) or {"provider":"test"};provider=make(cfg);specs=[];lookup={}
+    cfg=store.get_agent(role) or {"provider":"test"};provider=make(cfg);specs=[];lookup={};unsafe_lookup=set()
     for item in discovered:
         if "tool" not in item:continue
-        ep,t=item["endpoint"],item["tool"];fn=("mcp_"+ep["id"].replace("-","")[:8]+"_"+t["name"]).replace(".","_")
+        ep,t=item["endpoint"],item["tool"]
+        fn=("mcp_"+ep["id"].replace("-","")[:8]+"_"+t["name"]).replace(".","_")
+        if not is_safe_read_tool(ep, t):
+            unsafe_lookup.add(fn)
+            continue
         lookup[fn]=(ep,t["name"],t);specs.append({"type":"function","function":{"name":fn,"description":(t.get("description") or "")[:900],"parameters":t.get("inputSchema") or {"type":"object","properties":{}}}})
     count=0
     while True:
@@ -21,9 +39,11 @@ def call_agent(role,messages,discovered,task):
             count+=1
             if count>MAX_TOOL_CALLS:raise RuntimeError("Agent exceeded MCP tool-call budget")
             fn=item.get("function",{});name=fn.get("name")
-            if name not in lookup:raise RuntimeError("Agent requested an unassigned MCP tool")
-            ep,remote,tool=lookup[name];annotations=tool.get("annotations") or {}
-            if annotations.get("readOnlyHint") is not True or annotations.get("destructiveHint") is True or annotations.get("openWorldHint") is True:
+            if name not in lookup:
+                if name in unsafe_lookup:raise RuntimeError("MCP tool requires explicit human approval; only read-only tools are available to autonomous agents")
+                raise RuntimeError("Agent requested an unassigned MCP tool")
+            ep,remote,tool=lookup[name]
+            if not is_safe_read_tool(ep, tool):
                 raise RuntimeError("MCP tool requires explicit human approval; only tools explicitly annotated read-only are available to autonomous agents")
             args=json.loads(fn.get("arguments") or "{}")
             store.event(task,"MCP_TOOL_CALL",{"role":role,"endpoint":ep["name"],"tool":remote,"arguments":args})

@@ -1,4 +1,4 @@
-"""MCP Streamable HTTP client with server-side credentials and outbound URL checks."""
+"MCP Streamable HTTP client with server-side credentials and outbound URL checks."
 import ipaddress
 import json
 import os
@@ -36,10 +36,13 @@ def validate_endpoint_url(url):
 
 
 class Client:
+    PROTOCOL_VERSIONS = ("2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26")
+
     def __init__(self, ep):
         self.ep = ep
         self.url = validate_endpoint_url(ep["url"])
         self.sid = None
+        self.protocol_version = None
         self.session = requests.Session()
         self.session.trust_env = False
         self.headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
@@ -56,6 +59,8 @@ class Client:
         headers = dict(self.headers)
         if self.sid:
             headers["Mcp-Session-Id"] = self.sid
+        if self.protocol_version:
+            headers["MCP-Protocol-Version"] = self.protocol_version
         response = self.session.post(self.url, json=body, headers=headers, timeout=20, allow_redirects=False)
         if 300 <= response.status_code < 400:
             raise MCPError("MCP endpoint redirected; redirects are blocked for safety")
@@ -66,12 +71,16 @@ class Client:
             return {}
         if "text/event-stream" in response.headers.get("content-type", ""):
             payload = None
-            for line in response.text.splitlines():
-                if line.startswith("data:"):
-                    try:
-                        payload = json.loads(line[5:].strip())
-                    except ValueError:
-                        pass
+            for event in response.text.split("\n\n"):
+                data = "\n".join(line[5:].strip() for line in event.splitlines() if line.startswith("data:"))
+                if not data:
+                    continue
+                try:
+                    candidate = json.loads(data)
+                except ValueError:
+                    continue
+                if candidate.get("id") == body.get("id") or candidate.get("result") is not None or candidate.get("error"):
+                    payload = candidate
             if payload is None:
                 raise MCPError("No JSON-RPC result in MCP event stream")
         else:
@@ -81,13 +90,25 @@ class Client:
         return payload.get("result", {})
 
     def initialize(self):
-        result = self.post("initialize", {
-            "protocolVersion": "2025-03-26",
-            "capabilities": {},
-            "clientInfo": {"name": "Sigma", "version": "0.2.0"},
-        })
-        self.post("notifications/initialized", notify=True)
-        return result
+        last_error = None
+        for version in self.PROTOCOL_VERSIONS:
+            try:
+                result = self.post("initialize", {
+                    "protocolVersion": version,
+                    "capabilities": {},
+                    "clientInfo": {"name": "Sigma", "version": "0.3.0"},
+                })
+                negotiated = result.get("protocolVersion")
+                if not negotiated:
+                    raise MCPError("MCP server did not return a negotiated protocol version")
+                self.protocol_version = negotiated
+                self.post("notifications/initialized", notify=True)
+                return result
+            except MCPError as exc:
+                last_error = exc
+                self.sid = None
+                self.protocol_version = None
+        raise last_error or MCPError("MCP initialization failed")
 
     def tools(self):
         return self.post("tools/list").get("tools", [])
