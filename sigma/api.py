@@ -26,7 +26,7 @@ def auth_mode():
     """Return the effective API access mode without ever exposing credentials."""
     if os.getenv("SIGMA_ACCESS_TOKEN"):
         return "protected"
-    if os.getenv("SIGMA_BUILDER_API_KEY") or os.getenv("SIGMA_REVIEWER_API_KEY"):
+    if os.getenv("SIGMA_BUILDER_API_KEY") or os.getenv("SIGMA_REVIEWER_API_KEY") or os.getenv("SIGMA_MODEL_API_KEY"):
         return "misconfigured"
     if any(name.startswith("SIGMA_MCP_") and value for name, value in os.environ.items()):
         return "misconfigured"
@@ -164,7 +164,8 @@ def agents():
     for role in ("builder", "reviewer"):
         config = store.get_agent(role) or {"role": role, "provider": "test"}
         key_env = config.get("api_key_env") or ""
-        result[role] = {**config, "key_configured": bool(os.getenv(key_env)) if key_env else False}
+        key_ready = (bool(os.getenv(key_env)) if key_env else False) or bool(os.getenv("SIGMA_MODEL_API_KEY"))
+        result[role] = {**config, "key_configured": key_ready, "shared_key_configured": bool(os.getenv("SIGMA_MODEL_API_KEY"))}
     return result
 
 
@@ -177,8 +178,8 @@ def set_agent(role: str, config: Agent):
     if config.provider == "openai_compatible":
         if not config.model:
             raise HTTPException(400, "A model identifier is required")
-        if config.api_key_env != "SIGMA_" + role.upper() + "_API_KEY":
-            raise HTTPException(400, "Use the dedicated SIGMA_" + role.upper() + "_API_KEY server variable")
+        if config.api_key_env not in ("SIGMA_" + role.upper() + "_API_KEY", "SIGMA_MODEL_API_KEY"):
+            raise HTTPException(400, "Use SIGMA_MODEL_API_KEY (shared) or the dedicated SIGMA_" + role.upper() + "_API_KEY server variable")
         try:
             validate_endpoint_url(config.base_url)
         except MCPError as exc:
