@@ -20,14 +20,47 @@ from .providers import make
 app = FastAPI(title="Sigma", description="Model-independent mediation runtime", version="0.2.0")
 
 
+def auth_mode():
+    """Return the effective API access mode without ever exposing credentials."""
+    if os.getenv("SIGMA_ACCESS_TOKEN"):
+        return "protected"
+    if os.getenv("SIGMA_BUILDER_API_KEY") or os.getenv("SIGMA_REVIEWER_API_KEY"):
+        return "misconfigured"
+    if any(name.startswith("SIGMA_MCP_") and value for name, value in os.environ.items()):
+        return "misconfigured"
+    return "open_demo"
+
+
 @app.middleware("http")
 async def protect_api(request, call_next):
     if request.url.path.startswith("/api/") and request.url.path != "/api/health":
-        expected = os.getenv("SIGMA_ACCESS_TOKEN", "")
-        supplied = request.headers.get("x-sigma-token", "")
-        if not expected or not hmac.compare_digest(expected, supplied):
+        mode = auth_mode()
+        if mode == "protected":
+            expected = os.environ["SIGMA_ACCESS_TOKEN"]
+            supplied = request.headers.get("x-sigma-token", "")
+            if not hmac.compare_digest(expected, supplied):
+                from fastapi.responses import JSONResponse
+                return JSONResponse({"detail": "Enter the Sigma preview access code."}, status_code=401)
+        elif mode == "misconfigured":
             from fastapi.responses import JSONResponse
-            return JSONResponse({"detail": "Enter the Sigma preview access code."}, status_code=401)
+            return JSONResponse(
+                {"detail": "Sigma has server-side model or MCP credentials but no SIGMA_ACCESS_TOKEN. Configure an access token before enabling those credentials."},
+                status_code=503,
+            )
+        elif mode == "open_demo":
+            # A credential-free public preview may simulate tasks and expose
+            # status, but must not become an unauthenticated MCP proxy or
+            # allow provider/endpoint configuration changes.
+            safe_demo_request = (
+                request.method == "GET"
+                or (request.method == "POST" and request.url.path == "/api/tasks")
+            )
+            if not safe_demo_request:
+                from fastapi.responses import JSONResponse
+                return JSONResponse(
+                    {"detail": "This public preview is in demo mode. Configure SIGMA_ACCESS_TOKEN before changing agents, connecting MCP servers, or invoking tools."},
+                    status_code=403,
+                )
     return await call_next(request)
 
 
@@ -77,7 +110,16 @@ def home():
 
 @app.get("/api/health")
 def health():
-    return {"ok": True, "name": "Sigma", "is_model": False, "version": "0.2.0"}
+    mode = auth_mode()
+    return {
+        "ok": True,
+        "name": "Sigma",
+        "is_model": False,
+        "version": "0.2.0",
+        "auth_mode": mode,
+        "auth_required": mode == "protected",
+        "auth_setup_required": mode == "misconfigured",
+    }
 
 
 @app.get("/api/agents")

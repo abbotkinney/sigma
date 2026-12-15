@@ -58,4 +58,19 @@ const d=ev.target.closest(".discover");if(d){d.disabled=true;d.textContent="Chec
 const call=ev.target.closest(".invoke");if(call){const raw=prompt("Arguments as JSON object for "+call.dataset.tool,"{}");if(raw===null)return;let args;try{args=JSON.parse(raw);if(!args||Array.isArray(args)||typeof args!=="object")throw Error("Arguments must be a JSON object.")}catch(e){alert("Invalid JSON: "+e.message);return}if(!confirm("Invoke "+call.dataset.tool+" on "+call.dataset.id+"? The server may perform external actions. You are explicitly approving this call."))return;call.disabled=true;call.textContent="Invoking…";try{const result=await api("/api/mcp/call",{method:"POST",body:JSON.stringify({endpoint_id:call.dataset.id,tool_name:call.dataset.tool,arguments:args,approved:true})});const box=$("#result");box.classList.remove("hidden");content.innerHTML="<h2>MCP tool result</h2><p>"+esc(result.endpoint+" · "+result.tool+" · audit "+result.audit_id)+"</p><pre>"+esc(JSON.stringify(result.result,null,2))+"</pre>";box.scrollIntoView({behavior:"smooth",block:"start"})}catch(e){alert(e.message)}finally{call.disabled=false;call.textContent="Invoke tool…"}}
 const rm=ev.target.closest(".remove");if(rm&&confirm("Remove this endpoint from Sigma? You can add it again later.")){try{await api("/api/mcp/endpoints/"+rm.dataset.id,{method:"DELETE"});await refresh()}catch(e){alert(e.message)}}});
 $("#expandWorkspace").onclick=()=>{document.body.classList.toggle("workspace-expanded");$("#expandWorkspace").textContent=document.body.classList.contains("workspace-expanded")?"Restore workspace":"Expand workspace"};$("#expandResult").onclick=()=>{const box=$("#result");box.classList.toggle("expanded");$("#expandResult").textContent=box.classList.contains("expanded")?"Restore result":"Expand result"};
-if(sigmaToken){refresh().catch(e=>{if(!sigmaToken)return;$("#endpoints").textContent=e.message})}else authVisible();
+async function bootSigma(){
+ try{
+  const response=await fetch("/api/health");
+  if(!response.ok)throw Error("Sigma health check failed ("+response.status+").");
+  const health=await response.json();
+  if(health.auth_setup_required){
+   authVisible("Server setup required: configure SIGMA_ACCESS_TOKEN before enabling model or MCP credentials.");
+   $("#authCode").disabled=true;
+   $("#authForm button").disabled=true;
+   return;
+  }
+  if(health.auth_required&&!sigmaToken){authVisible();return}
+  refresh().catch(e=>{$("#endpoints").textContent=e.message});
+ }catch(e){$("#endpoints").textContent="Could not connect to Sigma: "+e.message}
+}
+if(sigmaToken){refresh().catch(e=>{if(!sigmaToken)return;$("#endpoints").textContent=e.message})}else bootSigma();
