@@ -10,7 +10,7 @@ Sigma is the single human-facing mediator; CHIRP interpretation and signal gener
 
 ## Access and preview bootstrap
 
-The browser UI reads `GET /api/health` before deciding whether to show the access-code gate. If `SIGMA_ACCESS_TOKEN` is configured, API requests require that token. If no access token and no server-side model/MCP credentials are configured, the app opens in clearly labeled demo mode so a fresh preview is not permanently locked behind an unset password. If model or MCP credentials exist without an access token, the API fails closed with HTTP 503 and the UI explains the missing server configuration. Never expose a model or MCP credential in the browser.
+The browser UI reads `GET /api/health` before deciding whether to show the access-code gate. If `SIGMA_ACCESS_TOKEN` is configured, API requests require that token. If no access token and no server-side model/MCP credentials are configured, the app opens in clearly labeled demo mode so a fresh preview is not permanently locked behind an unset password. If model or MCP credentials exist without an access token, the API fails closed with HTTP 503 and the UI explains the missing server configuration. In credential-free open demo mode, the API permits task simulation and read-only status only; agent changes, MCP connections, and tool invocation remain blocked. Never expose a model or MCP credential in the browser.
 
 ## Run
 ```bash
