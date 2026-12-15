@@ -4,6 +4,10 @@ Sigma is not an AI model. It is a model-independent mediation runtime: the mirro
 
 The human defines the objective. Sigma preserves that intent as a task contract, routes work to independent Builder and Reviewer agents, enforces bounded handoffs, records artifacts and findings, and decides when the task closes.
 
+## CHIRP language integration
+
+Sigma is the single human-facing mediator; CHIRP interpretation and signal generation remain specialist capabilities owned by Ghost-SDR and RTT-Ping. The current implementation status, boundaries, and integration sequence are documented in [`docs/CHIRP-MEDIATION-INTEGRATION.md`](docs/CHIRP-MEDIATION-INTEGRATION.md). This is an architecture plan, not a claim that a CHIRP LLM is trained or connected today.
+
 ## Run
 ```bash
 python -m venv .venv
