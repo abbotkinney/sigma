@@ -21,7 +21,7 @@ uvicorn sigma.api:app --reload
 ```
 Open http://127.0.0.1:8000. The deterministic demo adapter runs without API keys; it is not an AI provider. Local SQLite mode returns immediately with HTTP 202 and runs the task in a FastAPI background task, exposing live task events to the UI. It is a single-process preview mode, not a durable worker queue.
 
-## Preloaded MCP connections
+## Preloaded MCP connections (automatic)
 
 On first launch Sigma installs a small verified public starter set and automatically connects the enabled services at startup:
 - DeepWiki (Cognition): public GitHub repository research; no API key required.
