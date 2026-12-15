@@ -147,7 +147,7 @@ def health():
         "ok": True,
         "name": "Sigma",
         "is_model": False,
-        "version": "0.2.0",
+        "version": "0.3.0",
         "auth_mode": mode,
         "auth_required": mode == "protected",
         "auth_setup_required": mode == "misconfigured",
