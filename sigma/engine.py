@@ -6,7 +6,7 @@ from .mcp import assigned,Client
 from .providers import make
 
 BUILTIN_READ_ONLY_TOOLS = {
-    "builtin-deepwiki": {"ask_wiki_question", "read_wiki_contents", "read_wiki_structure"},
+    "builtin-deepwiki": {"ask_wiki_question", "ask_question", "read_wiki_contents", "read_wiki_structure"},
     "builtin-ms-learn": {"microsoft_docs_search", "microsoft_docs_fetch", "microsoft_code_sample_search"},
     "builtin-openai-docs": {"search_openai_docs", "fetch_openai_doc"},
 }
