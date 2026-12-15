@@ -18,7 +18,8 @@ from .engine import contract, run
 from .mcp import Client, MCPError, discover, validate_endpoint_url
 from .providers import make
 
-app = FastAPI(title="Sigma", description="Model-independent mediation runtime", version="0.2.0")
+app = FastAPI(title="Sigma", description="Model-independent mediation runtime", version="0.3.0")
+_BOOTSTRAP_TASK = None
 
 
 def auth_mode():
@@ -93,9 +94,10 @@ async def _bootstrap_builtin_endpoints():
 
 @app.on_event("startup")
 async def connect_default_endpoints():
+    global _BOOTSTRAP_TASK
     # Public, keyless MCP integrations connect automatically. The UI reads
     # their real handshake status; no manual "Check" action is required.
-    asyncio.create_task(_bootstrap_builtin_endpoints())
+    _BOOTSTRAP_TASK = asyncio.create_task(_bootstrap_builtin_endpoints())
 
 
 class Task(BaseModel):
