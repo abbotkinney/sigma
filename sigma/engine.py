@@ -21,13 +21,14 @@ def is_safe_read_tool(endpoint, tool):
 def contract(intent,constraints,criteria,hops,rounds):
     return {"intent":intent,"constraints":constraints or ["Do not expand scope beyond the original intent.","Do not claim unperformed work is complete."],"acceptance_criteria":criteria or ["Produce a concrete deliverable.","Evaluate the deliverable against the original intent and constraints."],"policy":{"max_handoffs":min(max(1,hops),MAX_HANDOFFS),"max_rounds":min(max(1,rounds),MAX_ROUNDS),"human_approval_required_for_external_side_effects":True}}
 def call_agent(role,messages,discovered,task):
-    cfg=store.get_agent(role) or {"provider":"test"};provider=make(cfg);specs=[];lookup={}
+    cfg=store.get_agent(role) or {"provider":"test"};provider=make(cfg);specs=[];lookup={};unsafe_lookup=set()
     for item in discovered:
         if "tool" not in item:continue
         ep,t=item["endpoint"],item["tool"]
-        if not is_safe_read_tool(ep, t):
-            continue
         fn=("mcp_"+ep["id"].replace("-","")[:8]+"_"+t["name"]).replace(".","_")
+        if not is_safe_read_tool(ep, t):
+            unsafe_lookup.add(fn)
+            continue
         lookup[fn]=(ep,t["name"],t);specs.append({"type":"function","function":{"name":fn,"description":(t.get("description") or "")[:900],"parameters":t.get("inputSchema") or {"type":"object","properties":{}}}})
     count=0
     while True:
@@ -38,7 +39,9 @@ def call_agent(role,messages,discovered,task):
             count+=1
             if count>MAX_TOOL_CALLS:raise RuntimeError("Agent exceeded MCP tool-call budget")
             fn=item.get("function",{});name=fn.get("name")
-            if name not in lookup:raise RuntimeError("Agent requested an unassigned MCP tool")
+            if name not in lookup:
+                if name in unsafe_lookup:raise RuntimeError("MCP tool requires explicit human approval; only read-only tools are available to autonomous agents")
+                raise RuntimeError("Agent requested an unassigned MCP tool")
             ep,remote,tool=lookup[name]
             if not is_safe_read_tool(ep, tool):
                 raise RuntimeError("MCP tool requires explicit human approval; only tools explicitly annotated read-only are available to autonomous agents")
