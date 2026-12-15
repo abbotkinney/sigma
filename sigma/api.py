@@ -47,6 +47,20 @@ async def protect_api(request, call_next):
                 {"detail": "Sigma has server-side model or MCP credentials but no SIGMA_ACCESS_TOKEN. Configure an access token before enabling those credentials."},
                 status_code=503,
             )
+        elif mode == "open_demo":
+            # A credential-free public preview may simulate tasks and expose
+            # status, but must not become an unauthenticated MCP proxy or
+            # allow provider/endpoint configuration changes.
+            safe_demo_request = (
+                request.method == "GET"
+                or (request.method == "POST" and request.url.path == "/api/tasks")
+            )
+            if not safe_demo_request:
+                from fastapi.responses import JSONResponse
+                return JSONResponse(
+                    {"detail": "This public preview is in demo mode. Configure SIGMA_ACCESS_TOKEN before changing agents, connecting MCP servers, or invoking tools."},
+                    status_code=403,
+                )
     return await call_next(request)
 
 
