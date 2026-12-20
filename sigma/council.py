@@ -74,7 +74,7 @@ def configured_seats(board: str) -> list[dict]:
         configs.append({"id": seat_id, "title": title, "lens": lens, "config": cfg})
     return configs
 
-def _complete(config: dict, messages: list[dict]) -> dict:
+def _complete(config: dict, messages: list[dict], required_extra: set[str] | None = None) -> dict:
     result = make(config).complete("council_member", messages)
     raw = (result.get("content") or "").strip()
     try:
@@ -83,8 +83,9 @@ def _complete(config: dict, messages: list[dict]) -> dict:
         raise RuntimeError("Council member returned invalid JSON") from exc
     required = {"position", "recommendation", "evidence", "assumptions", "risks",
                 "strongest_counterargument", "confidence", "questions_for_challenge"}
-    if not required.issubset(parsed):
-        raise RuntimeError("Council member response is missing required fields")
+    if not isinstance(parsed, dict) or not (required | (required_extra or set())).issubset(parsed):
+        missing = sorted((required | (required_extra or set())) - set(parsed if isinstance(parsed, dict) else []))
+        raise RuntimeError("Council member response is missing required fields: " + ", ".join(missing))
     if parsed["recommendation"] not in {"PROCEED", "REVISE", "HOLD"}:
         raise RuntimeError("Council member returned an invalid recommendation")
     return parsed
@@ -157,7 +158,11 @@ def run_board_session(board: str, question: str, context: str = "", task_id: str
     memo = _complete(chair["config"], [
         {"role": "system", "content": SYSTEM + "\nFor this final synthesis, return the required memo sections as JSON keys, plus recommendation, evidence, assumptions, risks, strongest_counterargument, confidence, questions_for_challenge."},
         {"role": "user", "content": json.dumps(memo_prompt, ensure_ascii=False)},
-    ])
+    ], required_extra={
+        "decision_question", "outcome", "independent_positions", "evidence_and_assumptions",
+        "strongest_counterargument", "risks_and_failure_modes", "recommendation_and_alternatives",
+        "confidence_and_unknowns", "success_measure", "dissent", "owner_decision_required",
+    })
     result = {
         "status": "SHADOW_COMPLETE",
         "task_id": tid,
