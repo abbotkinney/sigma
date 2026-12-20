@@ -199,6 +199,8 @@ def test_council_panel_renders_provider_configuration_as_text():
     assert ".innerHTML" not in panel
     assert "model.textContent = seat.model" in panel
     assert "state.textContent = seat.configured" in panel
+    home = Path("sigma/static/index.html").read_text(encoding="utf-8")
+    assert 'href="/static/council.html"' in home
 
 
 def test_hark_task_contract_rejects_missing_or_duplicate_evidence():
