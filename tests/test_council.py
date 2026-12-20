@@ -188,6 +188,8 @@ def test_council_api_runs_a_shadow_session_with_mocked_distinct_members(tmp_path
     assert record.json()["status"] == "COMPLETED"
     assert record.json()["result"]["status"] == "SHADOW_COMPLETE"
     assert record.json()["result"]["authority"] == "ADVISORY_ONLY"
+    assert record.json()["contract"]["task_schema"] == "lweb.council.task/0.1"
+    assert record.json()["contract"]["evidence"][0]["source"] == "test://council-fixture"
 
 
 def test_council_panel_renders_provider_configuration_as_text():
