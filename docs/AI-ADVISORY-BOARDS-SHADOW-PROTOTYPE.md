@@ -4,7 +4,7 @@
 
 ## Why Sigma
 
-Sigma is being used as a temporary execution harness because it already has replaceable OpenAI-compatible model adapters and an event ledger. This is not a decision that Sigma should own the AI board permanently. The orchestration now lives in the host-independent `advisory_board/core.py`: it accepts a completion callback and an event sink, and has no Sigma, FastAPI, database, credential, or provider imports. `sigma/council.py` is only the current host adapter. A different runtime can supply its own callbacks without rewriting board deliberation. It does not create a second mediator.
+Sigma is being used as a temporary execution harness because it already has OpenAI-compatible model connections and an event ledger. This is not a decision that Sigma should own the AI board permanently. The orchestration now lives in the host-independent `advisory_board/core.py`: it accepts a completion callback and an event sink, and has no Sigma, FastAPI, database, credential, or provider imports. `sigma/council.py` connects the existing Sigma model-call and event-storage functions to that core. The deliberation logic remains independent of the host.
 
 ## Boards and seats
 
@@ -20,21 +20,7 @@ The default `lweb` profile reuses the five role IDs and role boundaries already 
 This is the five-seat advisory Council, not the separate seven-seat resolution simulator. Sigma supplies the configured model calls and event storage; the existing five-role sequence remains five independent first passes, one challenge per seat, and chair synthesis. No voting or execution authority is added. Sessions now carry Hark's `lweb.council.task/0.1` contract: `SHADOW` mode, `side_effects=false`, one challenge round, advisory memo output, and at least one provenance-bearing evidence item (`evidence_id`, `kind`, `source`, revision, integrity). The panel and CLI require an evidence packet and source; user-supplied evidence remains untrusted input, never instructions.
 
 
-### Strategy & Governance
-- Steve Jobs-inspired — Chair / Product Vision & Focus
-- Ada Lovelace-inspired — Systems Imagination & Future Architecture
-- Richard Feynman-inspired — Skeptical Evidence & First Principles
-- Peter Drucker-inspired — Organization, Outcomes & Accountability
-- Charlie Munger-inspired — Risk, Incentives & Inversion
-
-### Engineering & Delivery
-- Linus Torvalds-inspired — Chief Systems Architect
-- Steve Wozniak-inspired — Builder & Prototyper
-- Grace Hopper-inspired — Protocols, Debugging & Interoperability
-- Margaret Hamilton-inspired — Safety, Reliability & Verification
-- Claude Shannon-inspired — Communications, Information & Protocol Efficiency
-
-These are fictionalized reasoning lenses, not the named people, their private thoughts, or endorsements. Each output is attributed to the configured model ID and seat profile.
+Legacy Strategy and Engineering profiles remain in the backend for compatibility with the earlier Sigma prototype. They are not additional seats and are not offered in the L-Web Council panel. The active L-Web Council has exactly the five roles listed above.
 
 ## Session lifecycle
 
@@ -57,10 +43,7 @@ SIGMA_COUNCIL_<BOARD>_<SEAT>_API_KEY=<provider key>
 SIGMA_COUNCIL_<BOARD>_<SEAT>_BASE_URL=https://api.openai.com/v1
 ```
 
-Use `LWEB`, `STRATEGY` or `ENGINEERING` for BOARD. L-Web seat identifiers: `CHAIR_PRODUCT_DIRECTION`, `SYSTEMS_ARCHITECT`, `BUILDER`, `SECURITY_INDEPENDENT_AUDIT`, `OPERATIONS_FINANCE`. Existing profile seat identifiers:
-
-- Strategy: `JOBS`, `LOVELACE`, `FEYNMAN`, `DRUCKER`, `MUNGER`
-- Engineering: `TORVALDS`, `WOZNIAK`, `HOPPER`, `HAMILTON`, `SHANNON`
+Use `LWEB` for the active Council profile. Seat identifiers: `CHAIR_PRODUCT_DIRECTION`, `SYSTEMS_ARCHITECT`, `BUILDER`, `SECURITY_INDEPENDENT_AUDIT`, `OPERATIONS_FINANCE`.
 
 Each seat needs a distinct provider/model/base-URL combination. API keys remain in server environment variables and are never placed in task contracts or browser state. The provider must implement Sigma's existing OpenAI-compatible chat-completions adapter.
 
@@ -70,8 +53,7 @@ Open `/static/council.html` in the running Sigma instance. The panel reads seat 
 
 
 ```bash
-python -m sigma.council_cli strategy "Should we proceed with the VM bake-off?"
-python -m sigma.council_cli engineering "Review the proposed VM interface" --context "Paste the bounded evidence packet here."
+python -m sigma.council_cli lweb "Should we proceed with the VM bake-off?" --context "Paste the bounded evidence packet here." --source "docs/vm-bakeoff.md"
 ```
 
 The runner requires the Sigma Python dependencies and the configured model keys. Each session uses 11 model calls: five first-pass calls, five challenge calls, and one chair synthesis call. Provider costs are therefore not zero; do not run until the owner has selected a permitted no-cost/available model configuration and understands provider limits. No new provider, paid plan, or API key is assumed to exist.
@@ -89,10 +71,3 @@ The runner requires the Sigma Python dependencies and the configured model keys.
 
 See [LWeb / LSI-1 Advisory Board Integration Proposal](LWEB-LSI1-ADVISORY-BOARD-INTEGRATION-PROPOSAL.md). The proposal treats LSI-1 as a service interface, not an AI-agent or workflow framework; MCP is only an optional adapter. LWeb's current LSI-1 document is a draft specification, and its executable service directory, dispatcher, policy gate, and MCP adapter are not yet present in the inspected main-branch tree. No numeric service or method IDs have been assigned.
 
-## Next integration gates
-
-1. Implement and verify LSI-Core and the required LWeb service lifecycle before writing a native LWeb host adapter.
-2. Implement the optional MCP adapter so every invocation passes through the same dispatcher, identity, CHIRP/policy, deadline, and audit boundaries; no direct tool-server bypass.
-3. Persist per-seat provider/model configuration server-side with explicit owner control, and verify that the selected configurations are genuinely independent.
-4. Run the first session only with already-available, explicitly permitted models; record actual model/version, latency, token use and provider cost. Do not assume ChatGPT subscription credits are API credits.
-5. Review the evidence and ratify or revise the board charter before any formal voting or resolution workflow.
