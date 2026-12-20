@@ -80,3 +80,60 @@ def test_shadow_session_runs_independent_positions_and_one_challenge_round(tmp_p
 def test_only_known_boards_are_accepted():
     with pytest.raises(ValueError, match="Unknown board"):
         council.configured_seats("resolution")
+
+
+
+def test_council_api_reports_unconfigured_seats_without_exposing_keys(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from sigma import api
+
+    monkeypatch.setattr(store, "DB_PATH", str(tmp_path / "council-api-status.db"))
+    store.init()
+    monkeypatch.delenv("SIGMA_ACCESS_TOKEN", raising=False)
+    response = TestClient(api.app).get("/api/council/boards")
+    assert response.status_code == 200
+    strategy = response.json()["strategy"]
+    assert strategy["status"] == "NOT_CONFIGURED"
+    assert strategy["configured_seats"] == 0
+    assert all("key" not in item for item in strategy["seats"])
+
+
+def test_council_api_runs_a_shadow_session_with_mocked_distinct_members(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from sigma import api
+
+    monkeypatch.setattr(store, "DB_PATH", str(tmp_path / "council-api-run.db"))
+    store.init()
+    monkeypatch.setenv("SIGMA_ACCESS_TOKEN", "owner-secret")
+    _configure(monkeypatch)
+
+    class FakeProvider:
+        def __init__(self, config):
+            self.config = config
+
+        def complete(self, role, messages, tools=None):
+            payload = {
+                "position": "Proceed with a reversible test.",
+                "recommendation": "PROCEED",
+                "evidence": ["Test fixture only."],
+                "assumptions": ["A safe sandbox exists."],
+                "risks": ["The fixture is not real model evidence."],
+                "strongest_counterargument": "No real model has reviewed this.",
+                "confidence": "LOW",
+                "questions_for_challenge": ["What is the rollback?"],
+            }
+            return {"content": json.dumps(payload), "tool_calls": []}
+
+    monkeypatch.setattr(council, "make", lambda config: FakeProvider(config))
+    client = TestClient(api.app)
+    headers = {"X-Sigma-Token": "owner-secret"}
+    response = client.post("/api/council/sessions", headers=headers, json={
+        "board": "strategy", "question": "Should we test the council runner?"
+    })
+    assert response.status_code == 202
+    task_id = response.json()["task_id"]
+    record = client.get(f"/api/council/sessions/{task_id}", headers=headers)
+    assert record.status_code == 200
+    assert record.json()["status"] == "COMPLETED"
+    assert record.json()["result"]["status"] == "SHADOW_COMPLETE"
+    assert record.json()["result"]["authority"] == "ADVISORY_ONLY"
