@@ -283,10 +283,10 @@ def test_sigma_worker_dispatches_queued_council_tasks(monkeypatch):
         "intent": contract["question"],
         "contract": contract,
         "lease_token": "lease-token",
-    })
-    monkeypatch.setattr(store, "set_worker_lease", lambda task_id, token: None)
-    monkeypatch.setattr(store, "clear_worker_lease", lambda: None)
-    monkeypatch.setattr(store, "release_task", lambda task_id, token: None)
+    }, raising=False)
+    monkeypatch.setattr(store, "set_worker_lease", lambda task_id, token: None, raising=False)
+    monkeypatch.setattr(store, "clear_worker_lease", lambda: None, raising=False)
+    monkeypatch.setattr(store, "release_task", lambda task_id, token: None, raising=False)
     monkeypatch.setattr(worker, "_heartbeat", lambda task_id, token, stop, lost: None)
     calls = []
     monkeypatch.setattr(council, "execute_council_task", lambda tid, data: calls.append((tid, data)))
