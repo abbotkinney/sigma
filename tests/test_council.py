@@ -160,3 +160,12 @@ def test_council_api_runs_a_shadow_session_with_mocked_distinct_members(tmp_path
     assert record.json()["status"] == "COMPLETED"
     assert record.json()["result"]["status"] == "SHADOW_COMPLETE"
     assert record.json()["result"]["authority"] == "ADVISORY_ONLY"
+
+
+def test_council_panel_renders_provider_configuration_as_text():
+    from pathlib import Path
+
+    panel = Path("sigma/static/council.html").read_text(encoding="utf-8")
+    assert ".innerHTML" not in panel
+    assert "model.textContent = seat.model" in panel
+    assert "state.textContent = seat.configured" in panel
