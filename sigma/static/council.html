@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sigma · L-Web Advisory Boards</title>
+<title>Sigma · L-Web Five-Seat Council</title>
 <style>
 :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,sans-serif;background:#101318;color:#edf0f5}
 *{box-sizing:border-box}body{margin:0;padding:24px;max-width:1050px;margin-inline:auto}
@@ -39,7 +39,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c1117;border-radius
 <div id="boardStatus" class="muted">Loading seat configuration…</div>
 <div id="seats" class="seats"></div>
 <label for="question">Decision question</label>
-<textarea id="question" maxlength="12000" placeholder="What should the board examine?"></textarea>
+<textarea id="question" maxlength="12000" required placeholder="What should the board examine?"></textarea>
 <label for="evidenceSource">Evidence source</label>
 <input id="evidenceSource" maxlength="1000" required value="" placeholder="Required: document, URL, commit, issue, or source name">
 <label for="context">Evidence packet (required)</label>
@@ -64,6 +64,14 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c1117;border-radius
    const data = await response.json().catch(() => ({}));
    if (!response.ok) throw new Error(data.detail || ('HTTP ' + response.status));
    return data;
+ }
+ function refreshRunState() {
+   const data = boardData[$('board').value];
+   const ready = !!data && data.status === 'READY_FOR_SHADOW_SESSION';
+   const complete = $('question').value.trim().length >= 3 &&
+     $('evidenceSource').value.trim().length > 0 &&
+     $('context').value.trim().length > 0;
+   $('run').disabled = !ready || !token() || !complete;
  }
  function renderBoard() {
    const key = $('board').value, data = boardData[key];
@@ -94,7 +102,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c1117;border-radius
      card.append(name, document.createElement('br'), lens, model, document.createElement('br'), state);
      seats.append(card);
    }
-   $('run').disabled = data.status !== 'READY_FOR_SHADOW_SESSION' || !token();
+   refreshRunState();
  }
  async function refresh() {
    try {
@@ -113,17 +121,18 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c1117;border-radius
      $('result').textContent = JSON.stringify(record, null, 2);
      if (['COMPLETED','BLOCKED','REJECTED'].includes(record.status)) {
        $('runStatus').textContent = 'Session '+record.status.toLowerCase()+'.';
-       $('run').disabled = false;
+       refreshRunState();
        return;
      }
      $('runStatus').textContent = 'Session running…';
      await new Promise(resolve => setTimeout(resolve, 2000));
    }
    $('runStatus').textContent = 'Polling limit reached. The session may still be running; refresh the record later.';
-   $('run').disabled = false;
+   refreshRunState();
  }
  $('board').addEventListener('change', renderBoard);
  $('token').addEventListener('change', refresh);
+ for (const id of ['question','evidenceSource','context']) $(id).addEventListener('input', refreshRunState);
  $('run').addEventListener('click', async () => {
    $('run').disabled = true;
    $('runStatus').textContent = 'Submitting session…';
@@ -138,7 +147,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c1117;border-radius
      await poll(currentTask);
    } catch (error) {
      $('runStatus').textContent = error.message;
-     $('run').disabled = false;
+     refreshRunState();
    }
  });
  refresh();
