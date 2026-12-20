@@ -17,7 +17,7 @@ The default `lweb` profile reuses the five role IDs and role boundaries already 
 - `security_independent_audit` — Independent Security Audit
 - `operations_finance` — Operations & Finance
 
-This is the five-seat advisory Council, not the separate seven-seat resolution simulator. Sigma supplies the configured model calls and event storage; the existing five-role sequence remains five independent first passes, one challenge per seat, and chair synthesis. No voting or execution authority is added.
+This is the five-seat advisory Council, not the separate seven-seat resolution simulator. Sigma supplies the configured model calls and event storage; the existing five-role sequence remains five independent first passes, one challenge per seat, and chair synthesis. No voting or execution authority is added. Sessions now carry Hark's `lweb.council.task/0.1` contract: `SHADOW` mode, `side_effects=false`, one challenge round, advisory memo output, and at least one provenance-bearing evidence item (`evidence_id`, `kind`, `source`, revision, integrity). The panel and CLI require an evidence packet and source; user-supplied evidence remains untrusted input, never instructions.
 
 
 ### Strategy & Governance
