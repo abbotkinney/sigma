@@ -1,10 +1,10 @@
 # L-Web AI Advisory Boards — Shadow Prototype v0.1
 
-**Status:** Implemented as an isolated Sigma module and unit-test specification on branch `feat/ai-advisory-council-shadow-v0.1`. Not yet wired into the Sigma web UI or deployed runtime. No real member session has been run.
+**Status:** Implemented on isolated branch `feat/ai-advisory-council-shadow-v0.1`. The API routes are mounted and a standalone panel is served at `/static/council.html`; it is not linked from the Sigma home page and is not deployed. No real member session has been run.
 
 ## Why Sigma
 
-Sigma already owns task contracts, bounded Builder/Reviewer mediation, replaceable OpenAI-compatible model adapters, and append-only task events. The council runner reuses those provider adapters and the event ledger. It does not create a second mediator.
+Sigma is being used as a temporary execution harness because it already has replaceable OpenAI-compatible model adapters and an event ledger. This is not a decision that Sigma should own the AI board permanently. The current runner still imports Sigma's provider and storage modules directly, so it is not yet host-portable; extracting those dependencies behind narrow interfaces is an explicit next step. It does not create a second mediator.
 
 ## Boards and seats
 
@@ -67,15 +67,15 @@ The runner requires the Sigma Python dependencies and the configured model keys.
 ## Verification and limitations
 
 - Unit tests cover unique model configuration, missing-key fail-closed behavior, five independent positions, one challenge round, event persistence, and advisory-only authority.
-- Authenticated HTTP routes are mounted in Sigma: GET /api/council/boards, POST /api/council/sessions, and GET /api/council/sessions/{task_id}. The mobile-friendly panel is available at /static/council.html.
+- HTTP routes are mounted in Sigma: GET /api/council/boards, POST /api/council/sessions, and GET /api/council/sessions/{task_id}. The mobile-friendly panel is served at /static/council.html. API access follows Sigma's global access-token protection; public demo mode blocks session creation.
 - No model credentials were available to this implementation task; no real model calls or live board session are claimed.
 - The seven-seat AI Resolution Board is not implemented by this module. It remains separate and inactive until its own authority charter is ratified and its membership, identity, quorum, voting, and owner-ratification controls are implemented.
 - No provider diversity, accuracy, performance, cost, or consensus metric is claimed from this prototype.
 
 ## Next integration gates
 
-1. Run tests in the Sigma repository CI.
-2. Add an authenticated API route and UI panel that can start/read shadow sessions without exposing provider secrets.
-3. Persist per-seat provider/model configuration server-side with explicit owner control.
-4. Run the first session using genuinely distinct, configured models; record actual model/version and latency/cost.
+1. Keep the board contract independent of Sigma: extract provider completion, event persistence, and task lifecycle behind small interfaces, with Sigma as one replaceable host adapter.
+2. Add a second host adapter only after identifying the correct L-Web / AI Command Gateway integration point; do not couple this board to L-Web's proposed LSI-1 before that interface exists.
+3. Persist per-seat provider/model configuration server-side with explicit owner control, and verify that the selected configurations are genuinely independent.
+4. Run the first session only with already-available, explicitly permitted models; record actual model/version, latency, token use and provider cost. Do not assume ChatGPT subscription credits are API credits.
 5. Review the evidence and ratify or revise the board charter before any formal voting or resolution workflow.
