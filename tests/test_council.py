@@ -94,6 +94,9 @@ def test_shadow_session_runs_independent_positions_and_one_challenge_round(tmp_p
     assert len(result["first_passes"]) == 5
     assert len(result["challenge_round"]) == 5
     assert result["authority"] == "ADVISORY_ONLY"
+    assert result["task_schema"] == "lweb.council.task/0.1"
+    assert result["evidence"][0]["source"] == "user-provided-context"
+    assert result["evidence"][0]["integrity"] == "UNVERIFIED"
     assert {"decision_question", "outcome", "independent_positions", "evidence_and_assumptions",
             "risks_and_failure_modes", "recommendation_and_alternatives", "confidence_and_unknowns",
             "success_measure", "dissent", "owner_decision_required"}.issubset(result["advisory_memo"])
@@ -175,7 +178,8 @@ def test_council_api_runs_a_shadow_session_with_mocked_distinct_members(tmp_path
     client = TestClient(api.app)
     headers = {"X-Sigma-Token": "owner-secret"}
     response = client.post("/api/council/sessions", headers=headers, json={
-        "board": "strategy", "question": "Should we test the council runner?"
+        "board": "strategy", "question": "Should we test the council runner?",
+        "context": "Fixture evidence from tests.", "evidence_source": "test://council-fixture"
     })
     assert response.status_code == 202
     task_id = response.json()["task_id"]
@@ -193,3 +197,18 @@ def test_council_panel_renders_provider_configuration_as_text():
     assert ".innerHTML" not in panel
     assert "model.textContent = seat.model" in panel
     assert "state.textContent = seat.configured" in panel
+
+
+def test_hark_task_contract_rejects_missing_or_duplicate_evidence():
+    from advisory_board.core import validate_task_contract
+
+    with pytest.raises(ValueError, match="at least one"):
+        validate_task_contract("task-1", "Review this", [])
+    evidence = [
+        {"evidence_id": "same", "kind": "FACT", "source": "test://one"},
+        {"evidence_id": "same", "kind": "CLAIM", "source": "test://two"},
+    ]
+    with pytest.raises(ValueError, match="duplicate evidence_id"):
+        validate_task_contract("task-1", "Review this", evidence)
+    with pytest.raises(ValueError, match="SHADOW"):
+        validate_task_contract("task-1", "Review this", [evidence[0]], mode="LIVE")
