@@ -83,3 +83,19 @@ def test_core_rejects_chair_memo_missing_required_sections():
             complete=complete,
             emit=lambda kind, payload: None,
         )
+
+
+def test_core_rejects_wrong_typed_member_fields():
+    bad = json.loads(_response())
+    bad["evidence"] = "not-a-list"
+    with pytest.raises(RuntimeError, match="invalid field type: evidence"):
+        from advisory_board.core import parse_response
+        parse_response(json.dumps(bad))
+
+
+def test_core_rejects_invalid_chair_outcome():
+    bad = json.loads(_response(include_memo=True))
+    bad["outcome"] = "APPROVED"
+    with pytest.raises(RuntimeError, match="invalid outcome"):
+        from advisory_board.core import parse_response, MEMO_FIELDS
+        parse_response(json.dumps(bad), required_extra=MEMO_FIELDS)
