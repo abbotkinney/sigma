@@ -155,7 +155,7 @@ def run_session(
         ]))
         item = {
             "task_id": task_id, "seat_id": member["id"], "seat": member["title"],
-            "model": member["model"], "response": response,
+            "provider": member.get("provider", "unknown"), "model": member["model"], "response": response,
         }
         first_passes.append(item)
         emit("COUNCIL_POSITION", item)
