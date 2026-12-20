@@ -20,6 +20,21 @@ def test_configured_seats_requires_distinct_models(monkeypatch):
     assert len({seat["config"]["model"] for seat in seats}) == 5
 
 
+def test_lweb_profile_reuses_harks_exact_five_role_contract(monkeypatch):
+    expected = (
+        "chair_product_direction",
+        "systems_architect",
+        "builder",
+        "security_independent_audit",
+        "operations_finance",
+    )
+    actual = tuple(seat[0] for seat in council.BOARDS["lweb"]["seats"])
+    assert actual == expected
+    _configure(monkeypatch, board="lweb")
+    seats = council.configured_seats("lweb")
+    assert len(seats) == 5
+    assert tuple(seat["id"] for seat in seats) == expected
+
 def test_duplicate_model_configuration_is_rejected(monkeypatch):
     _configure(monkeypatch)
     monkeypatch.setenv("SIGMA_COUNCIL_STRATEGY_LOVELACE_MODEL", "model-0")
