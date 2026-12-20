@@ -46,7 +46,7 @@ def test_missing_server_side_credentials_fail_before_session_creation(tmp_path, 
     monkeypatch.setattr(store, "DB_PATH", str(tmp_path / "council.db"))
     store.init()
     with pytest.raises(RuntimeError, match="not configured"):
-        council.run_board_session("strategy", "Should we ship?")
+        council.run_board_session("strategy", "Should we ship?", "Evidence packet")
     assert store.list_tasks() == []
 
 
