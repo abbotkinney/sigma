@@ -164,3 +164,24 @@ def run_board_session(board: str, question: str, context: str = "", task_id: str
         "status": "SHADOW_COMPLETE", "human_ratification_required": True
     })
     return result
+
+
+def execute_council_task(task_id: str, contract: dict) -> None:
+    """Execute a persisted Council task from either the local runner or queue worker."""
+    try:
+        evidence = contract.get("evidence") or []
+        if len(evidence) != 1:
+            raise ValueError("Council task requires exactly one evidence packet")
+        item = evidence[0]
+        run_board_session(
+            contract["board"],
+            contract["question"],
+            item.get("content", ""),
+            task_id=task_id,
+            evidence_source=item.get("source", ""),
+            evidence_kind=item.get("kind", "CLAIM"),
+        )
+    except Exception as exc:
+        result = {"status": "BLOCKED", "reason": str(exc)[:500], "authority": "ADVISORY_ONLY"}
+        store.update_task(task_id, "BLOCKED", result)
+        store.event(task_id, "CLOSED", result)
