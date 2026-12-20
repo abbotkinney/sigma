@@ -8,6 +8,18 @@ Sigma is being used as a temporary execution harness because it already has repl
 
 ## Boards and seats
 
+### L-Web Five-Seat Council (Hark-aligned)
+
+The default `lweb` profile reuses the five role IDs and role boundaries already implemented in Hark's read-only `council_shadow` harness:
+- `chair_product_direction` — Chair / Product Direction
+- `systems_architect` — Systems Architect
+- `builder` — Builder
+- `security_independent_audit` — Independent Security Audit
+- `operations_finance` — Operations & Finance
+
+This is the five-seat advisory Council, not the separate seven-seat resolution simulator. Sigma supplies the configured model calls and event storage; the existing five-role sequence remains five independent first passes, one challenge per seat, and chair synthesis. No voting or execution authority is added.
+
+
 ### Strategy & Governance
 - Steve Jobs-inspired — Chair / Product Vision & Focus
 - Ada Lovelace-inspired — Systems Imagination & Future Architecture
@@ -45,7 +57,7 @@ SIGMA_COUNCIL_<BOARD>_<SEAT>_API_KEY=<provider key>
 SIGMA_COUNCIL_<BOARD>_<SEAT>_BASE_URL=https://api.openai.com/v1
 ```
 
-Use `STRATEGY` or `ENGINEERING` for BOARD. Seat identifiers:
+Use `LWEB`, `STRATEGY` or `ENGINEERING` for BOARD. L-Web seat identifiers: `CHAIR_PRODUCT_DIRECTION`, `SYSTEMS_ARCHITECT`, `BUILDER`, `SECURITY_INDEPENDENT_AUDIT`, `OPERATIONS_FINANCE`. Existing profile seat identifiers:
 
 - Strategy: `JOBS`, `LOVELACE`, `FEYNMAN`, `DRUCKER`, `MUNGER`
 - Engineering: `TORVALDS`, `WOZNIAK`, `HOPPER`, `HAMILTON`, `SHANNON`
