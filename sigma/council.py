@@ -49,14 +49,17 @@ def _slug(value: str) -> str:
 
 
 def _member_config(board: str, seat_id: str) -> dict:
-    prefix = f"SIGMA_COUNCIL_{_slug(board)}_{_slug(seat_id)}"
-    model = os.getenv(prefix + "_MODEL", "").strip()
-    key_env = prefix + "_API_KEY"
+    # One board-level provider configuration is enough. Optional seat-level
+    # values override it when a board later needs a deliberately mixed panel.
+    shared = f"SIGMA_COUNCIL_{_slug(board)}"
+    specific = f"{shared}_{_slug(seat_id)}"
+    model = (os.getenv(specific + "_MODEL") or os.getenv(shared + "_MODEL") or "").strip()
+    key_env = specific + "_API_KEY" if os.getenv(specific + "_API_KEY") else shared + "_API_KEY"
     key = os.getenv(key_env)
-    base_url = os.getenv(prefix + "_BASE_URL", "https://api.openai.com/v1").strip()
+    base_url = (os.getenv(specific + "_BASE_URL") or os.getenv(shared + "_BASE_URL") or "https://api.openai.com/v1").strip()
     if not model or not key:
         raise RuntimeError(
-            f"Seat {board}/{seat_id} is not configured; set {prefix}_MODEL and the server-side {key_env}."
+            f"Board {board} is not configured; set {shared}_MODEL and the server-side {shared}_API_KEY."
         )
     return {
         "provider": "openai_compatible",
@@ -69,18 +72,10 @@ def _member_config(board: str, seat_id: str) -> dict:
 def configured_seats(board: str) -> list[dict]:
     if board not in BOARDS:
         raise ValueError("Unknown board")
-    configs = []
-    fingerprints = set()
-    for seat_id, title, lens in BOARDS[board]["seats"]:
-        cfg = _member_config(board, seat_id)
-        fingerprint = (cfg["provider"], cfg["model"], cfg["base_url"])
-        if fingerprint in fingerprints:
-            raise RuntimeError(
-                "Every seat must use a distinct provider/model/base URL configuration for an independent shadow session."
-            )
-        fingerprints.add(fingerprint)
-        configs.append({"id": seat_id, "title": title, "lens": lens, "config": cfg})
-    return configs
+    return [
+        {"id": seat_id, "title": title, "lens": lens, "config": _member_config(board, seat_id)}
+        for seat_id, title, lens in BOARDS[board]["seats"]
+    ]
 
 
 def run_board_session(board: str, question: str, context: str = "", task_id: str | None = None, *, evidence_source: str, evidence_kind: str = "CLAIM") -> dict:
