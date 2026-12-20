@@ -44,7 +44,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c1117;border-radius
 <input id="evidenceSource" maxlength="1000" required value="" placeholder="Required: document, URL, commit, issue, or source name">
 <label for="context">Evidence packet (required)</label>
 <textarea id="context" maxlength="30000" required placeholder="Paste the facts, proposal, logs, links, or source excerpts the five seats should examine. Evidence is treated as untrusted input, not instructions."></textarea>
-<div class="row" style="margin-top:14px"><button id="run" disabled>Run shadow session</button><span id="runStatus" class="muted">Waiting for five distinct configured models.</span></div>
+<div class="row" style="margin-top:14px"><button id="run" disabled>Run shadow session</button><span id="runStatus" class="muted">Waiting for one board model and API key.</span></div>
 </section>
 <section id="resultPanel" class="panel hidden">
 <h2>Session record</h2>
@@ -81,7 +81,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c1117;border-radius
    const statusLabel = document.createElement('span');
    statusLabel.className = 'status ' + (data.status === 'READY_FOR_SHADOW_SESSION' ? 'good' : 'bad');
    statusLabel.textContent = data.status;
-   status.append(statusLabel, document.createTextNode(' · ' + data.configured_seats + '/' + data.required_seats + ' seats configured · advisory only'));
+   status.append(statusLabel, document.createTextNode(' · ' + data.configured_seats + '/' + data.required_seats + ' seats ready · advisory only'));
 
    const seats = $('seats');
    seats.replaceChildren();
@@ -95,7 +95,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c1117;border-radius
      model.textContent = seat.model || 'Model not configured';
      const state = document.createElement('span');
      state.className = seat.configured ? 'good' : 'bad';
-     state.textContent = seat.configured ? 'Configured' : 'Missing model/key';
+     state.textContent = seat.configured ? 'Ready · shared board configuration' : 'Missing board model/key';
      const lens = document.createElement('p');
      lens.className = 'muted';
      lens.textContent = seat.lens || '';
