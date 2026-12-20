@@ -79,14 +79,17 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c1117;border-radius
      const card = document.createElement('div');
      card.className = 'seat';
      const name = document.createElement('strong');
-     name.textContent = seat.id;
+     name.textContent = seat.title || seat.id;
      const model = document.createElement('span');
      model.className = 'muted';
      model.textContent = seat.model || 'Model not configured';
      const state = document.createElement('span');
      state.className = seat.configured ? 'good' : 'bad';
      state.textContent = seat.configured ? 'Configured' : 'Missing model/key';
-     card.append(name, document.createElement('br'), model, document.createElement('br'), state);
+     const lens = document.createElement('p');
+     lens.className = 'muted';
+     lens.textContent = seat.lens || '';
+     card.append(name, document.createElement('br'), lens, model, document.createElement('br'), state);
      seats.append(card);
    }
    $('run').disabled = data.status !== 'READY_FOR_SHADOW_SESSION' || !token();
