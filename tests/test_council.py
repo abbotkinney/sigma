@@ -97,6 +97,8 @@ def test_shadow_session_runs_independent_positions_and_one_challenge_round(tmp_p
     assert result["task_schema"] == "lweb.council.task/0.1"
     assert result["first_passes"][0]["provider"] == "openai_compatible"
     assert result["first_passes"][0]["model"] == "model-0"
+    assert result["challenge_round"][0]["provider"] == "openai_compatible"
+    assert result["challenge_round"][0]["model"] == "model-0"
     assert result["evidence"][0]["source"] == "test://pilot-context"
     assert result["evidence"][0]["integrity"] == "UNVERIFIED"
     assert {"decision_question", "outcome", "independent_positions", "evidence_and_assumptions",
