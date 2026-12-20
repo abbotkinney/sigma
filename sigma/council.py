@@ -83,7 +83,7 @@ def configured_seats(board: str) -> list[dict]:
     return configs
 
 
-def run_board_session(board: str, question: str, context: str = "", task_id: str | None = None) -> dict:
+def run_board_session(board: str, question: str, context: str = "", task_id: str | None = None, evidence_source: str = "user-provided-context", evidence_kind: str = "CLAIM") -> dict:
     """Run a bounded five-seat session using configured models and Sigma event storage."""
     if board not in BOARDS:
         raise ValueError("Unknown board")
@@ -92,6 +92,11 @@ def run_board_session(board: str, question: str, context: str = "", task_id: str
     if len(context) > 30000:
         raise ValueError("Context exceeds 30000 characters")
 
+    if not isinstance(context, str) or not context.strip():
+        raise ValueError("A non-empty evidence packet is required for a Council session")
+    if not isinstance(evidence_source, str) or not evidence_source.strip():
+        raise ValueError("Evidence source is required")
+    evidence = [{"evidence_id": "evidence-1", "kind": evidence_kind, "source": evidence_source.strip(), "revision": "UNKNOWN", "integrity": "UNVERIFIED", "content": context.strip()}]
     configured = configured_seats(board)
     tid = task_id or str(uuid.uuid4())
     contract = {
@@ -104,6 +109,13 @@ def run_board_session(board: str, question: str, context: str = "", task_id: str
             for member in configured
         ],
         "rounds": 2,
+        "task_schema": "lweb.council.task/0.1",
+        "mode": "SHADOW",
+        "side_effects": False,
+        "requested_output": "ADVISORY_MEMO",
+        "decision_class": "ADVISORY",
+        "max_challenge_rounds": 1,
+        "evidence": evidence,
         "authority": "ADVISORY_ONLY",
         "human_ratification_required": True,
         "tools_enabled": False,
@@ -140,6 +152,7 @@ def run_board_session(board: str, question: str, context: str = "", task_id: str
         task_id=tid,
         complete=complete,
         emit=lambda kind, payload: store.event(tid, kind, payload),
+        evidence=evidence,
     )
     result["completed_at"] = datetime.now(timezone.utc).isoformat()
     store.update_task(tid, "COMPLETED", result)
