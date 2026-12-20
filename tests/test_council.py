@@ -223,3 +223,40 @@ def test_hark_task_contract_rejects_missing_or_duplicate_evidence():
         validate_task_contract("task-1", "Review this", evidence)
     with pytest.raises(ValueError, match="SHADOW"):
         validate_task_contract("task-1", "Review this", [evidence[0]], mode="LIVE")
+
+
+
+def test_council_api_uses_existing_postgres_queue_when_configured(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from sigma import api
+
+    monkeypatch.setattr(store, "DB_PATH", str(tmp_path / "council-pg-queue.db"))
+    store.init()
+    monkeypatch.setenv("SIGMA_ACCESS_TOKEN", "owner-secret")
+    monkeypatch.setenv("SIGMA_DATABASE_URL", "postgresql://queue-test")
+    _configure(monkeypatch, board="lweb")
+    queued = []
+
+    def fake_enqueue(task_id, intent, contract, digest, idempotency_key=None):
+        queued.append((task_id, intent, contract, digest, idempotency_key))
+        store.queue_local_task(task_id, intent, contract)
+        return {"task_id": task_id, "status": "QUEUED"}
+
+    monkeypatch.setattr(store, "enqueue_task", fake_enqueue, raising=False)
+    client = TestClient(api.app)
+    response = client.post(
+        "/api/council/sessions",
+        headers={"X-Sigma-Token": "owner-secret", "Idempotency-Key": "council-request-1"},
+        json={
+            "board": "lweb",
+            "question": "Should we run the queue-backed pilot?",
+            "context": "Evidence packet for queue test.",
+            "evidence_source": "test://queue-fixture",
+        },
+    )
+    assert response.status_code == 202
+    assert response.json()["status"] == "QUEUED"
+    assert len(queued) == 1
+    assert queued[0][4] == "council-request-1"
+    assert queued[0][2]["kind"] == "ADVISORY_SHADOW_SESSION"
+    assert store.get_task(queued[0][0])["status"] == "QUEUED"
