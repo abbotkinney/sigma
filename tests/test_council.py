@@ -201,6 +201,9 @@ def test_council_panel_renders_provider_configuration_as_text():
 
     panel = Path("sigma/static/council.html").read_text(encoding="utf-8")
     assert ".innerHTML" not in panel
+    assert "function refreshRunState()" in panel
+    assert "evidenceSource" in panel
+    assert "<title>Sigma · L-Web Five-Seat Council</title>" in panel
     assert "model.textContent = seat.model" in panel
     assert "state.textContent = seat.configured" in panel
     home = Path("sigma/static/index.html").read_text(encoding="utf-8")
