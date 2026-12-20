@@ -83,7 +83,7 @@ def configured_seats(board: str) -> list[dict]:
     return configs
 
 
-def run_board_session(board: str, question: str, context: str = "", task_id: str | None = None, evidence_source: str = "user-provided-context", evidence_kind: str = "CLAIM") -> dict:
+def run_board_session(board: str, question: str, context: str = "", task_id: str | None = None, *, evidence_source: str, evidence_kind: str = "CLAIM") -> dict:
     """Run a bounded five-seat session using configured models and Sigma event storage."""
     if board not in BOARDS:
         raise ValueError("Unknown board")
