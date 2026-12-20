@@ -128,6 +128,11 @@ def test_council_api_reports_unconfigured_seats_without_exposing_keys(tmp_path, 
         "security_independent_audit", "operations_finance",
     ]
     assert all("key" not in item for item in lweb["seats"])
+    assert [seat["title"] for seat in lweb["seats"]] == [
+        "Chair / Product Direction", "Systems Architect", "Builder",
+        "Independent Security Audit", "Operations & Finance",
+    ]
+    assert all(seat["lens"] for seat in lweb["seats"])
 
 
 def test_council_api_runs_a_shadow_session_with_mocked_distinct_members(tmp_path, monkeypatch):
