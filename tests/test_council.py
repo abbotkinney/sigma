@@ -236,10 +236,18 @@ def test_council_api_uses_existing_postgres_queue_when_configured(tmp_path, monk
     monkeypatch.setenv("SIGMA_DATABASE_URL", "postgresql://queue-test")
     _configure(monkeypatch, board="lweb")
     queued = []
+    idempotency = {}
 
     def fake_enqueue(task_id, intent, contract, digest, idempotency_key=None):
+        if idempotency_key and idempotency_key in idempotency:
+            prior_digest, prior_task_id = idempotency[idempotency_key]
+            if prior_digest != digest:
+                return {"conflict": True}
+            return {"task_id": prior_task_id, "status": "EXISTING"}
         queued.append((task_id, intent, contract, digest, idempotency_key))
         store.queue_local_task(task_id, intent, contract)
+        if idempotency_key:
+            idempotency[idempotency_key] = (digest, task_id)
         return {"task_id": task_id, "status": "QUEUED"}
 
     monkeypatch.setattr(store, "enqueue_task", fake_enqueue, raising=False)
@@ -260,6 +268,34 @@ def test_council_api_uses_existing_postgres_queue_when_configured(tmp_path, monk
     assert queued[0][4] == "council-request-1"
     assert queued[0][2]["kind"] == "ADVISORY_SHADOW_SESSION"
     assert store.get_task(queued[0][0])["status"] == "QUEUED"
+
+    repeated = client.post(
+        "/api/council/sessions",
+        headers={"X-Sigma-Token": "owner-secret", "Idempotency-Key": "council-request-1"},
+        json={
+            "board": "lweb",
+            "question": "Should we run the queue-backed pilot?",
+            "context": "Evidence packet for queue test.",
+            "evidence_source": "test://queue-fixture",
+        },
+    )
+    assert repeated.status_code == 200
+    assert repeated.json()["status"] == "EXISTING"
+    assert repeated.json()["task_id"] == response.json()["task_id"]
+    assert len(queued) == 1
+
+    conflict = client.post(
+        "/api/council/sessions",
+        headers={"X-Sigma-Token": "owner-secret", "Idempotency-Key": "council-request-1"},
+        json={
+            "board": "lweb",
+            "question": "A different question using the same key?",
+            "context": "Evidence packet for queue test.",
+            "evidence_source": "test://queue-fixture",
+        },
+    )
+    assert conflict.status_code == 409
+    assert len(queued) == 1
 
 
 
