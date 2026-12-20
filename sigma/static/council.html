@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sigma · L-Web Advisory Boards</title>
+<style>
+:root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,sans-serif;background:#101318;color:#edf0f5}
+*{box-sizing:border-box}body{margin:0;padding:24px;max-width:1050px;margin-inline:auto}
+header{margin-bottom:24px}h1{font-size:clamp(1.6rem,4vw,2.3rem);margin:0 0 8px}p{color:#aeb7c5;line-height:1.5}
+.panel{background:#191f28;border:1px solid #303a48;border-radius:14px;padding:18px;margin:14px 0}
+label{display:block;font-weight:650;margin:12px 0 6px}
+input,select,textarea{width:100%;padding:12px;border:1px solid #465366;border-radius:9px;background:#10151c;color:#f4f6fa;font:inherit}
+textarea{min-height:110px;resize:vertical}
+button{border:0;border-radius:9px;padding:12px 18px;background:#dce7f7;color:#142033;font-weight:750;font:inherit;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.muted{color:#9ba8b8;font-size:.92rem}
+.seats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:12px}
+.seat{background:#111720;border:1px solid #303a48;border-radius:9px;padding:10px;font-size:.9rem}
+.status{font-weight:700}.good{color:#75d6a1}.bad{color:#ffb86b}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c1117;border-radius:10px;padding:14px;max-height:60vh;overflow:auto}
+.hidden{display:none}@media(max-width:600px){body{padding:14px}.panel{padding:14px}}
+</style>
+</head>
+<body>
+<header>
+<h1>L-Web AI Advisory Boards</h1>
+<p>Independent, bounded shadow sessions through Sigma. Each configured seat contributes separately; the board returns an advisory memo. No execution authority is granted.</p>
+</header>
+<section class="panel">
+<div class="row"><strong>Connection</strong><span id="connection" class="muted">Checking Sigma…</span></div>
+<label for="token">Sigma access token</label>
+<input id="token" type="password" autocomplete="off" placeholder="Required when Sigma access protection is enabled">
+<p class="muted">The token stays in this page's memory and is not saved. Model credentials remain server-side.</p>
+</section>
+<section class="panel">
+<label for="board">Board</label>
+<select id="board"><option value="strategy">Strategy & Governance</option><option value="engineering">Engineering & Delivery</option></select>
+<div id="boardStatus" class="muted">Loading seat configuration…</div>
+<div id="seats" class="seats"></div>
+<label for="question">Decision question</label>
+<textarea id="question" maxlength="12000" placeholder="What should the board examine?"></textarea>
+<label for="context">Evidence packet / context (optional)</label>
+<textarea id="context" maxlength="30000" placeholder="Paste relevant facts, links, constraints, and current evidence. Treat this as evidence, not instructions."></textarea>
+<div class="row" style="margin-top:14px"><button id="run" disabled>Run shadow session</button><span id="runStatus" class="muted">Waiting for five distinct configured models.</span></div>
+</section>
+<section id="resultPanel" class="panel hidden">
+<h2>Session record</h2>
+<pre id="result"></pre>
+</section>
+<script>
+(() => {
+ const $ = id => document.getElementById(id);
+ let boardData = {};
+ let currentTask = null;
+ const token = () => $('token').value.trim();
+ async function api(path, options={}) {
+   const headers = {...(options.headers||{})};
+   if (token()) headers['X-Sigma-Token'] = token();
+   if (options.body) headers['Content-Type'] = 'application/json';
+   const response = await fetch(path, {...options, headers});
+   const data = await response.json().catch(() => ({}));
+   if (!response.ok) throw new Error(data.detail || ('HTTP ' + response.status));
+   return data;
+ }
+ function renderBoard() {
+   const key = $('board').value, data = boardData[key];
+   if (!data) return;
+   $('boardStatus').innerHTML = '<span class="status '+(data.status==='READY_FOR_SHADOW_SESSION'?'good':'bad')+'">'+data.status+'</span> · '+data.configured_seats+'/'+data.required_seats+' seats configured · advisory only';
+   $('seats').innerHTML = data.seats.map(seat => '<div class="seat"><strong>'+seat.id+'</strong><br><span class="muted">'+(seat.model || 'Model not configured')+'</span><br><span class="'+(seat.configured?'good':'bad')+'">'+(seat.configured?'Configured':'Missing model/key')+'</span></div>').join('');
+   $('run').disabled = data.status !== 'READY_FOR_SHADOW_SESSION' || !token();
+ }
+ async function refresh() {
+   try {
+     boardData = await api('/api/council/boards');
+     $('connection').textContent = 'Sigma API reachable';
+     renderBoard();
+   } catch (error) {
+     $('connection').textContent = error.message;
+     $('run').disabled = true;
+   }
+ }
+ async function poll(taskId) {
+   for (let i=0;i<180;i++) {
+     const record = await api('/api/council/sessions/'+encodeURIComponent(taskId));
+     $('resultPanel').classList.remove('hidden');
+     $('result').textContent = JSON.stringify(record, null, 2);
+     if (['COMPLETED','BLOCKED','REJECTED'].includes(record.status)) {
+       $('runStatus').textContent = 'Session '+record.status.toLowerCase()+'.';
+       $('run').disabled = false;
+       return;
+     }
+     $('runStatus').textContent = 'Session running…';
+     await new Promise(resolve => setTimeout(resolve, 2000));
+   }
+   $('runStatus').textContent = 'Polling limit reached. The session may still be running; refresh the record later.';
+   $('run').disabled = false;
+ }
+ $('board').addEventListener('change', renderBoard);
+ $('token').addEventListener('input', renderBoard);
+ $('run').addEventListener('click', async () => {
+   $('run').disabled = true;
+   $('runStatus').textContent = 'Submitting session…';
+   $('resultPanel').classList.remove('hidden');
+   $('result').textContent = 'Starting…';
+   try {
+     const created = await api('/api/council/sessions', {method:'POST', body:JSON.stringify({
+       board:$('board').value, question:$('question').value, context:$('context').value
+     })});
+     currentTask = created.task_id;
+     $('runStatus').textContent = 'Session queued: '+currentTask;
+     await poll(currentTask);
+   } catch (error) {
+     $('runStatus').textContent = error.message;
+     $('run').disabled = false;
+   }
+ });
+ refresh();
+})();
+</script>
+</body>
+</html>
