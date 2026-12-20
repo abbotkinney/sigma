@@ -1,4 +1,4 @@
-"""Sigma host adapter for the host-independent advisory-board runner."""
+"""Sigma host integration for the host-independent advisory-board runner."""
 from __future__ import annotations
 
 import os
@@ -11,6 +11,16 @@ from . import store
 from .providers import make
 
 BOARDS = {
+    "lweb": {
+        "title": "L-Web Five-Seat Council",
+        "seats": [
+            ("chair_product_direction", "Chair / Product Direction", "Keep the decision question, user value and scope clear. Synthesize the advice without erasing disagreement or claiming authority."),
+            ("systems_architect", "Systems Architect", "Examine system boundaries, interfaces, compatibility and architecture. Distinguish existing implementation from proposals and assumptions."),
+            ("builder", "Builder", "Identify the smallest practical, reversible implementation path. Reuse working implementations and distinguish tested behavior from unverified claims."),
+            ("security_independent_audit", "Independent Security Audit", "Challenge trust boundaries, permissions, data exposure, failure modes and unsafe assumptions. Do not present an advisory review as security certification."),
+            ("operations_finance", "Operations & Finance", "Examine operational burden, maintainability, dependencies, cost, resource limits and measurable delivery outcomes."),
+        ],
+    },
     "strategy": {
         "title": "Strategy & Governance Board",
         "seats": [
@@ -74,7 +84,7 @@ def configured_seats(board: str) -> list[dict]:
 
 
 def run_board_session(board: str, question: str, context: str = "", task_id: str | None = None) -> dict:
-    """Run a bounded board session using Sigma only as provider and event-store adapter."""
+    """Run a bounded five-seat session using configured models and Sigma event storage."""
     if board not in BOARDS:
         raise ValueError("Unknown board")
     if not isinstance(question, str) or not question.strip() or len(question) > 12000:
