@@ -1,6 +1,6 @@
 # L-Web Five-Seat Council — Shadow Prototype v0.1
 
-**Status:** Implemented on isolated branch `feat/ai-advisory-council-shadow-v0.1`. The API routes are mounted and a standalone panel is served at `/static/council.html`; it is not linked from the Sigma home page and is not deployed. No real member session has been run.
+**Status:** Implemented on isolated branch `feat/ai-advisory-council-shadow-v0.1`. The API routes are mounted, the panel is served at `/static/council.html`, and the Sigma home page links to it. The branch is not deployed. No real member session has been run.
 
 ## Why Sigma
 
