@@ -4,7 +4,7 @@
 
 ## Why Sigma
 
-Sigma is being used as a temporary execution harness because it already has replaceable OpenAI-compatible model adapters and an event ledger. This is not a decision that Sigma should own the AI board permanently. The current runner still imports Sigma's provider and storage modules directly, so it is not yet host-portable; extracting those dependencies behind narrow interfaces is an explicit next step. It does not create a second mediator.
+Sigma is being used as a temporary execution harness because it already has replaceable OpenAI-compatible model adapters and an event ledger. This is not a decision that Sigma should own the AI board permanently. The orchestration now lives in the host-independent `advisory_board/core.py`: it accepts a completion callback and an event sink, and has no Sigma, FastAPI, database, credential, or provider imports. `sigma/council.py` is only the current host adapter. A different runtime can supply its own callbacks without rewriting board deliberation. It does not create a second mediator.
 
 ## Boards and seats
 
@@ -66,7 +66,8 @@ The runner requires the Sigma Python dependencies and the configured model keys.
 
 ## Verification and limitations
 
-- Unit tests cover unique model configuration, missing-key fail-closed behavior, five independent positions, one challenge round, event persistence, and advisory-only authority.
+- Unit tests cover unique model configuration, missing-key fail-closed behavior, five independent positions, one challenge round, required chair-memo sections, event persistence, and advisory-only authority.
+- Host-independent orchestration is in `advisory_board/core.py`; the Sigma-specific provider and event-store bridge is in `sigma/council.py`.
 - HTTP routes are mounted in Sigma: GET /api/council/boards, POST /api/council/sessions, and GET /api/council/sessions/{task_id}. The mobile-friendly panel is served at /static/council.html. API access follows Sigma's global access-token protection; public demo mode blocks session creation.
 - No model credentials were available to this implementation task; no real model calls or live board session are claimed.
 - The seven-seat AI Resolution Board is not implemented by this module. It remains separate and inactive until its own authority charter is ratified and its membership, identity, quorum, voting, and owner-ratification controls are implemented.
