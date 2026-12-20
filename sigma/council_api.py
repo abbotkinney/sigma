@@ -17,11 +17,11 @@ class CouncilSessionRequest(BaseModel):
     context: str = Field(default="", max_length=30000)
 
 
-def _seat_status(board: str, seat_id: str) -> dict:
+def _seat_status(board: str, seat_id: str, title: str, lens: str) -> dict:
     prefix = f"SIGMA_COUNCIL_{board.upper()}_{seat_id.upper()}"
     model = os.getenv(prefix + "_MODEL", "").strip()
     key_configured = bool(os.getenv(prefix + "_API_KEY"))
-    return {"id": seat_id, "model": model or None, "configured": bool(model and key_configured)}
+    return {"id": seat_id, "title": title, "lens": lens, "model": model or None, "configured": bool(model and key_configured)}
 
 
 def _execute_session(task_id: str, board: str, question: str, context: str):
@@ -37,7 +37,7 @@ def _execute_session(task_id: str, board: str, question: str, context: str):
 def list_council_boards():
     result = {}
     for board, definition in BOARDS.items():
-        seats = [_seat_status(board, seat_id) for seat_id, _, _ in definition["seats"]]
+        seats = [_seat_status(board, seat_id, title, lens) for seat_id, title, lens in definition["seats"]]
         configured = all(x["configured"] for x in seats)
         distinct = len({(x["model"], os.getenv(f"SIGMA_COUNCIL_{board.upper()}_{x['id'].upper()}_BASE_URL", "https://api.openai.com/v1")) for x in seats}) == len(seats)
         result[board] = {
