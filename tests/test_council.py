@@ -53,7 +53,7 @@ def test_missing_server_side_credentials_fail_before_session_creation(tmp_path, 
 def test_shadow_session_runs_independent_positions_and_one_challenge_round(tmp_path, monkeypatch):
     monkeypatch.setattr(store, "DB_PATH", str(tmp_path / "council.db"))
     store.init()
-    _configure(monkeypatch)
+    _configure(monkeypatch, board="lweb")
 
     calls = []
 
@@ -87,7 +87,7 @@ def test_shadow_session_runs_independent_positions_and_one_challenge_round(tmp_p
             return {"content": json.dumps(payload), "tool_calls": []}
 
     monkeypatch.setattr(council, "make", lambda config: FakeProvider(config))
-    result = council.run_board_session("strategy", "Should we run a pilot?", "Context packet")
+    result = council.run_board_session("lweb", "Should we run a pilot?", "Context packet")
 
     assert result["status"] == "SHADOW_COMPLETE"
     assert result["member_count"] == 5
@@ -120,10 +120,14 @@ def test_council_api_reports_unconfigured_seats_without_exposing_keys(tmp_path, 
     monkeypatch.delenv("SIGMA_ACCESS_TOKEN", raising=False)
     response = TestClient(api.app).get("/api/council/boards")
     assert response.status_code == 200
-    strategy = response.json()["strategy"]
-    assert strategy["status"] == "NOT_CONFIGURED"
-    assert strategy["configured_seats"] == 0
-    assert all("key" not in item for item in strategy["seats"])
+    lweb = response.json()["lweb"]
+    assert lweb["status"] == "NOT_CONFIGURED"
+    assert lweb["required_seats"] == 5
+    assert [seat["id"] for seat in lweb["seats"]] == [
+        "chair_product_direction", "systems_architect", "builder",
+        "security_independent_audit", "operations_finance",
+    ]
+    assert all("key" not in item for item in lweb["seats"])
 
 
 def test_council_api_runs_a_shadow_session_with_mocked_distinct_members(tmp_path, monkeypatch):
