@@ -29,9 +29,9 @@ Legacy Strategy and Engineering profiles remain in the backend for compatibility
 3. Run five independent first-pass calls. No member receives another member's first-pass response.
 4. Run one bounded challenge round. Each member receives its own first pass and the other members' summarized positions.
 5. Ask the chair model to synthesize an advisory memo while preserving attribution, dissent, uncertainty and unknowns.
-6. Persist intake, positions, challenges, memo and closure in Sigma's task/event store.
+6. Persist intake, positions, challenges, memo and closure in Sigma's task/event store. With PostgreSQL enabled, the Council request enters Sigma's existing durable queue and is executed by the existing leased worker; local SQLite mode uses the existing in-process background path.
 
-No tools are passed to council model calls. Council outputs cannot invoke MCP, change files, dispatch work, spend money, deploy, grant permissions, or execute physical/radio actions. Tool requests and implementation work remain subject to the AI Command Gateway and separate authorization.
+No tools are passed to council model calls. Council outputs cannot invoke MCP, change files, dispatch work, spend money, deploy, grant permissions, or execute physical/radio actions. Tool requests and implementation work remain subject to the AI Command Gateway and separate authorization. PostgreSQL queue submissions support the same idempotency-key behavior as Sigma's existing task queue.
 
 ## Configure a board
 
