@@ -40,7 +40,7 @@ def parse_response(raw: str, required_extra: Iterable[str] = ()) -> dict:
     if not isinstance(parsed, dict) or not required.issubset(parsed):
         missing = sorted(required - set(parsed if isinstance(parsed, dict) else []))
         raise RuntimeError("Council member response is missing required fields: " + ", ".join(missing))
-    if parsed["recommendation"] not in {"PROCEED", "REVISE", "HOLD"}:
+    if not isinstance(parsed["recommendation"], str) or parsed["recommendation"] not in {"PROCEED", "REVISE", "HOLD"}:
         raise RuntimeError("Council member returned an invalid recommendation")
     string_fields = {"position", "strongest_counterargument", "confidence"}
     list_fields = {"evidence", "assumptions", "risks", "questions_for_challenge"}
@@ -61,7 +61,9 @@ def parse_response(raw: str, required_extra: Iterable[str] = ()) -> dict:
     for field in memo_list_fields:
         if not isinstance(parsed[field], list):
             raise RuntimeError("Chair memo returned an invalid field type: " + field)
-    if "outcome" in required_extra and parsed["outcome"] not in {"PROCEED", "REVISE", "HOLD"}:
+    if "outcome" in required_extra and (
+        not isinstance(parsed["outcome"], str) or parsed["outcome"] not in {"PROCEED", "REVISE", "HOLD"}
+    ):
         raise RuntimeError("Chair memo returned an invalid outcome")
     if "owner_decision_required" in required_extra and not isinstance(parsed["owner_decision_required"], bool):
         raise RuntimeError("Chair memo returned an invalid owner_decision_required field")
