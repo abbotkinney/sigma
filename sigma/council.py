@@ -110,7 +110,11 @@ def run_board_session(board: str, question: str, context: str = "", task_id: str
         "human_ratification_required": True,
         "tools_enabled": False,
     }
-    if task_id is None:\n        store.save_task(tid, question, contract)\n    else:\n        store.update_task(tid, "RUNNING", None)\n    store.event(tid, "COUNCIL_INTAKE", {"board": board, "question": question, "seat_count": len(members)})
+    if task_id is None:
+        store.save_task(tid, question, contract)
+    else:
+        store.update_task(tid, "RUNNING", None)
+    store.event(tid, "COUNCIL_INTAKE", {"board": board, "question": question, "seat_count": len(members)})
     first_passes = []
     for member in members:
         prompt = {
