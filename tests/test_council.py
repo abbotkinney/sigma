@@ -58,6 +58,16 @@ def test_shadow_session_runs_independent_positions_and_one_challenge_round(tmp_p
                 "strongest_counterargument": "Waiting may reduce risk.",
                 "confidence": "LOW",
                 "questions_for_challenge": ["What is the rollback?"],
+                "decision_question": "Should we run a pilot?",
+                "outcome": "REVISE",
+                "independent_positions": [],
+                "evidence_and_assumptions": [],
+                "risks_and_failure_modes": [],
+                "recommendation_and_alternatives": [],
+                "confidence_and_unknowns": [],
+                "success_measure": "A bounded pilot meets its acceptance criteria.",
+                "dissent": [],
+                "owner_decision_required": True,
             }
             return {"content": json.dumps(payload), "tool_calls": []}
 
@@ -69,6 +79,9 @@ def test_shadow_session_runs_independent_positions_and_one_challenge_round(tmp_p
     assert len(result["first_passes"]) == 5
     assert len(result["challenge_round"]) == 5
     assert result["authority"] == "ADVISORY_ONLY"
+    assert {"decision_question", "outcome", "independent_positions", "evidence_and_assumptions",
+            "risks_and_failure_modes", "recommendation_and_alternatives", "confidence_and_unknowns",
+            "success_measure", "dissent", "owner_decision_required"}.issubset(result["advisory_memo"])
     assert len(calls) == 11  # 5 independent + 5 challenges + chair synthesis
     record = store.get_task(result["task_id"])
     kinds = [event["kind"] for event in record["events"]]
