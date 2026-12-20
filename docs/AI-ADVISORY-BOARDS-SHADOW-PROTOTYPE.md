@@ -54,6 +54,9 @@ Each seat needs a distinct provider/model/base-URL combination. API keys remain 
 
 ## Run locally
 
+Open `/static/council.html` in the running Sigma instance. The panel reads seat readiness, starts a session, and polls the saved task/event record. API access protection must be configured; the public demo mode intentionally blocks council-session creation.
+
+
 ```bash
 python -m sigma.council_cli strategy "Should we proceed with the VM bake-off?"
 python -m sigma.council_cli engineering "Review the proposed VM interface" --context "Paste the bounded evidence packet here."
@@ -64,7 +67,7 @@ The runner requires the Sigma Python dependencies and the configured model keys.
 ## Verification and limitations
 
 - Unit tests cover unique model configuration, missing-key fail-closed behavior, five independent positions, one challenge round, event persistence, and advisory-only authority.
-- The module is not yet mounted as an HTTP route or surfaced in the Sigma UI.
+- Authenticated HTTP routes are mounted in Sigma: GET /api/council/boards, POST /api/council/sessions, and GET /api/council/sessions/{task_id}. The mobile-friendly panel is available at /static/council.html.
 - No model credentials were available to this implementation task; no real model calls or live board session are claimed.
 - The seven-seat AI Resolution Board is not implemented by this module. It remains separate and inactive until its own authority charter is ratified and its membership, identity, quorum, voting, and owner-ratification controls are implemented.
 - No provider diversity, accuracy, performance, cost, or consensus metric is claimed from this prototype.
