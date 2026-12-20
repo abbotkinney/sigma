@@ -15,7 +15,7 @@ class CouncilSessionRequest(BaseModel):
     board: str = Field(pattern="^(lweb|strategy|engineering)$")
     question: str = Field(min_length=3, max_length=12000)
     context: str = Field(min_length=1, max_length=30000)
-    evidence_source: str = Field(default="user-provided-context", min_length=1, max_length=1000)
+    evidence_source: str = Field(min_length=1, max_length=1000)
 
 
 def _seat_status(board: str, seat_id: str, title: str, lens: str) -> dict:
