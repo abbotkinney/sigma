@@ -5,6 +5,7 @@ import os
 import uuid
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from . import store
@@ -84,7 +85,11 @@ def create_council_session(request: CouncilSessionRequest, background_tasks: Bac
             raise HTTPException(409, "Idempotency-Key was already used for a different Council request")
         task_id = queued["task_id"]
         if queued["status"] == "EXISTING":
-            return {"task_id": task_id, "status": "EXISTING", "board": request.board, "authority": "ADVISORY_ONLY"}
+            return JSONResponse(
+                status_code=200,
+                content={"task_id": task_id, "status": "EXISTING", "board": request.board,
+                         "authority": "ADVISORY_ONLY"},
+            )
         store.event(task_id, "COUNCIL_QUEUED", {"board": request.board, "seat_count": len(members)})
     else:
         store.queue_local_task(task_id, request.question, contract)
