@@ -260,3 +260,36 @@ def test_council_api_uses_existing_postgres_queue_when_configured(tmp_path, monk
     assert queued[0][4] == "council-request-1"
     assert queued[0][2]["kind"] == "ADVISORY_SHADOW_SESSION"
     assert store.get_task(queued[0][0])["status"] == "QUEUED"
+
+
+
+def test_sigma_worker_dispatches_queued_council_tasks(monkeypatch):
+    from sigma import worker
+
+    task_id = "queued-council-task"
+    contract = {
+        "kind": "ADVISORY_SHADOW_SESSION",
+        "board": "lweb",
+        "question": "Should the worker run this?",
+        "evidence": [{
+            "evidence_id": "evidence-1",
+            "kind": "CLAIM",
+            "source": "test://worker",
+            "content": "Worker fixture evidence",
+        }],
+    }
+    monkeypatch.setattr(store, "claim_task", lambda worker_id, lease_seconds: {
+        "task_id": task_id,
+        "intent": contract["question"],
+        "contract": contract,
+        "lease_token": "lease-token",
+    })
+    monkeypatch.setattr(store, "set_worker_lease", lambda task_id, token: None)
+    monkeypatch.setattr(store, "clear_worker_lease", lambda: None)
+    monkeypatch.setattr(store, "release_task", lambda task_id, token: None)
+    monkeypatch.setattr(worker, "_heartbeat", lambda task_id, token, stop, lost: None)
+    calls = []
+    monkeypatch.setattr(council, "execute_council_task", lambda tid, data: calls.append((tid, data)))
+
+    assert worker.process_one() is True
+    assert calls == [(task_id, contract)]
