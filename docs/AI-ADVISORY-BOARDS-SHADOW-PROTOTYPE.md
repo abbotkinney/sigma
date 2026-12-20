@@ -73,10 +73,14 @@ The runner requires the Sigma Python dependencies and the configured model keys.
 - The seven-seat AI Resolution Board is not implemented by this module. It remains separate and inactive until its own authority charter is ratified and its membership, identity, quorum, voting, and owner-ratification controls are implemented.
 - No provider diversity, accuracy, performance, cost, or consensus metric is claimed from this prototype.
 
+## L-Web integration proposal
+
+See [LWeb / LSI-1 Advisory Board Integration Proposal](LWEB-LSI1-ADVISORY-BOARD-INTEGRATION-PROPOSAL.md). The proposal treats LSI-1 as a service interface, not an AI-agent or workflow framework; MCP is only an optional adapter. LWeb's current LSI-1 document is a draft specification, and its executable service directory, dispatcher, policy gate, and MCP adapter are not yet present in the inspected main-branch tree. No numeric service or method IDs have been assigned.
+
 ## Next integration gates
 
-1. Keep the board contract independent of Sigma: extract provider completion, event persistence, and task lifecycle behind small interfaces, with Sigma as one replaceable host adapter.
-2. Add a second host adapter only after identifying the correct L-Web / AI Command Gateway integration point; do not couple this board to L-Web's proposed LSI-1 before that interface exists.
+1. Implement and verify LSI-Core and the required LWeb service lifecycle before writing a native LWeb host adapter.
+2. Implement the optional MCP adapter so every invocation passes through the same dispatcher, identity, CHIRP/policy, deadline, and audit boundaries; no direct tool-server bypass.
 3. Persist per-seat provider/model configuration server-side with explicit owner control, and verify that the selected configurations are genuinely independent.
 4. Run the first session only with already-available, explicitly permitted models; record actual model/version, latency, token use and provider cost. Do not assume ChatGPT subscription credits are API credits.
 5. Review the evidence and ratify or revise the board charter before any formal voting or resolution workflow.
