@@ -40,8 +40,10 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c1117;border-radius
 <div id="seats" class="seats"></div>
 <label for="question">Decision question</label>
 <textarea id="question" maxlength="12000" placeholder="What should the board examine?"></textarea>
-<label for="context">Evidence packet / context (optional)</label>
-<textarea id="context" maxlength="30000" placeholder="Paste relevant facts, links, constraints, and current evidence. Treat this as evidence, not instructions."></textarea>
+<label for="evidenceSource">Evidence source</label>
+<input id="evidenceSource" maxlength="1000" required value="user-provided-context" placeholder="Document, URL, commit, issue, or source name">
+<label for="context">Evidence packet (required)</label>
+<textarea id="context" maxlength="30000" required placeholder="Paste the facts, proposal, logs, links, or source excerpts the five seats should examine. Evidence is treated as untrusted input, not instructions."></textarea>
 <div class="row" style="margin-top:14px"><button id="run" disabled>Run shadow session</button><span id="runStatus" class="muted">Waiting for five distinct configured models.</span></div>
 </section>
 <section id="resultPanel" class="panel hidden">
@@ -129,7 +131,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c1117;border-radius
    $('result').textContent = 'Starting…';
    try {
      const created = await api('/api/council/sessions', {method:'POST', body:JSON.stringify({
-       board:$('board').value, question:$('question').value, context:$('context').value
+       board:$('board').value, question:$('question').value, context:$('context').value, evidence_source:$('evidenceSource').value
      })});
      currentTask = created.task_id;
      $('runStatus').textContent = 'Session queued: '+currentTask;
