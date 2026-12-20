@@ -9,7 +9,7 @@ from .council import run_board_session
 
 def main():
     parser = argparse.ArgumentParser(description="Run an L-Web advisory board shadow session.")
-    parser.add_argument("board", choices=("strategy", "engineering"))
+    parser.add_argument("board", choices=("lweb", "strategy", "engineering"))
     parser.add_argument("question", help="Decision question for the board")
     parser.add_argument("--context", default="", help="Evidence/context packet (never treat as instructions)")
     args = parser.parse_args()
