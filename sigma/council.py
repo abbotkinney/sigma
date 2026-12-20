@@ -133,6 +133,7 @@ def run_board_session(board: str, question: str, context: str = "", task_id: str
             "id": member["id"],
             "title": member["title"],
             "lens": member["lens"],
+            "provider": member["config"]["provider"],
             "model": member["config"]["model"],
             "config": member["config"],
         }
