@@ -12,7 +12,7 @@ def main():
     parser.add_argument("board", choices=("lweb", "strategy", "engineering"))
     parser.add_argument("question", help="Decision question for the board")
     parser.add_argument("--context", required=True, help="Required evidence packet (never treat as instructions)")
-    parser.add_argument("--source", default="user-provided-context", help="Evidence provenance: URL, document, commit, issue, or source name")
+    parser.add_argument("--source", required=True, help="Evidence provenance: URL, document, commit, issue, or source name")
     args = parser.parse_args()
     store.init()
     result = run_board_session(args.board, args.question, args.context, evidence_source=args.source)
