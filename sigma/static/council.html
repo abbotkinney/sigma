@@ -66,8 +66,29 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#0c1117;border-radius
  function renderBoard() {
    const key = $('board').value, data = boardData[key];
    if (!data) return;
-   $('boardStatus').innerHTML = '<span class="status '+(data.status==='READY_FOR_SHADOW_SESSION'?'good':'bad')+'">'+data.status+'</span> · '+data.configured_seats+'/'+data.required_seats+' seats configured · advisory only';
-   $('seats').innerHTML = data.seats.map(seat => '<div class="seat"><strong>'+seat.id+'</strong><br><span class="muted">'+(seat.model || 'Model not configured')+'</span><br><span class="'+(seat.configured?'good':'bad')+'">'+(seat.configured?'Configured':'Missing model/key')+'</span></div>').join('');
+   const status = $('boardStatus');
+   status.replaceChildren();
+   const statusLabel = document.createElement('span');
+   statusLabel.className = 'status ' + (data.status === 'READY_FOR_SHADOW_SESSION' ? 'good' : 'bad');
+   statusLabel.textContent = data.status;
+   status.append(statusLabel, document.createTextNode(' · ' + data.configured_seats + '/' + data.required_seats + ' seats configured · advisory only'));
+
+   const seats = $('seats');
+   seats.replaceChildren();
+   for (const seat of data.seats) {
+     const card = document.createElement('div');
+     card.className = 'seat';
+     const name = document.createElement('strong');
+     name.textContent = seat.id;
+     const model = document.createElement('span');
+     model.className = 'muted';
+     model.textContent = seat.model || 'Model not configured';
+     const state = document.createElement('span');
+     state.className = seat.configured ? 'good' : 'bad';
+     state.textContent = seat.configured ? 'Configured' : 'Missing model/key';
+     card.append(name, document.createElement('br'), model, document.createElement('br'), state);
+     seats.append(card);
+   }
    $('run').disabled = data.status !== 'READY_FOR_SHADOW_SESSION' || !token();
  }
  async function refresh() {
