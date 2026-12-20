@@ -46,7 +46,7 @@ def test_missing_server_side_credentials_fail_before_session_creation(tmp_path, 
     monkeypatch.setattr(store, "DB_PATH", str(tmp_path / "council.db"))
     store.init()
     with pytest.raises(RuntimeError, match="not configured"):
-        council.run_board_session("strategy", "Should we ship?", "Evidence packet")
+        council.run_board_session("strategy", "Should we ship?", "Evidence packet", evidence_source="test://evidence")
     assert store.list_tasks() == []
 
 
@@ -87,7 +87,7 @@ def test_shadow_session_runs_independent_positions_and_one_challenge_round(tmp_p
             return {"content": json.dumps(payload), "tool_calls": []}
 
     monkeypatch.setattr(council, "make", lambda config: FakeProvider(config))
-    result = council.run_board_session("lweb", "Should we run a pilot?", "Context packet")
+    result = council.run_board_session("lweb", "Should we run a pilot?", "Context packet", evidence_source="test://pilot-context")
 
     assert result["status"] == "SHADOW_COMPLETE"
     assert result["member_count"] == 5
