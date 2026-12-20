@@ -14,7 +14,8 @@ router = APIRouter(prefix="/api/council", tags=["council"])
 class CouncilSessionRequest(BaseModel):
     board: str = Field(pattern="^(lweb|strategy|engineering)$")
     question: str = Field(min_length=3, max_length=12000)
-    context: str = Field(default="", max_length=30000)
+    context: str = Field(min_length=1, max_length=30000)
+    evidence_source: str = Field(default="user-provided-context", min_length=1, max_length=1000)
 
 
 def _seat_status(board: str, seat_id: str, title: str, lens: str) -> dict:
@@ -24,9 +25,9 @@ def _seat_status(board: str, seat_id: str, title: str, lens: str) -> dict:
     return {"id": seat_id, "title": title, "lens": lens, "model": model or None, "configured": bool(model and key_configured)}
 
 
-def _execute_session(task_id: str, board: str, question: str, context: str):
+def _execute_session(task_id: str, board: str, question: str, context: str, evidence_source: str):
     try:
-        run_board_session(board, question, context, task_id=task_id)
+        run_board_session(board, question, context, task_id=task_id, evidence_source=evidence_source)
     except Exception as exc:
         result = {"status": "BLOCKED", "reason": str(exc)[:500], "authority": "ADVISORY_ONLY"}
         store.update_task(task_id, "BLOCKED", result)
@@ -63,6 +64,13 @@ def create_council_session(request: CouncilSessionRequest, background_tasks: Bac
         "kind": "ADVISORY_SHADOW_SESSION",
         "board": request.board,
         "question": request.question,
+        "task_schema": "lweb.council.task/0.1",
+        "mode": "SHADOW",
+        "side_effects": False,
+        "requested_output": "ADVISORY_MEMO",
+        "decision_class": "ADVISORY",
+        "max_challenge_rounds": 1,
+        "evidence": [{"evidence_id": "evidence-1", "kind": "CLAIM", "source": request.evidence_source, "revision": "UNKNOWN", "integrity": "UNVERIFIED", "content": request.context}],
         "authority": "ADVISORY_ONLY",
         "human_ratification_required": True,
         "tools_enabled": False,
@@ -70,7 +78,7 @@ def create_council_session(request: CouncilSessionRequest, background_tasks: Bac
     }
     store.save_task(task_id, request.question, contract)
     store.event(task_id, "COUNCIL_QUEUED", {"board": request.board, "seat_count": len(members)})
-    background_tasks.add_task(_execute_session, task_id, request.board, request.question, request.context)
+    background_tasks.add_task(_execute_session, task_id, request.board, request.question, request.context, request.evidence_source)
     return {"task_id": task_id, "status": "QUEUED", "board": request.board, "authority": "ADVISORY_ONLY"}
 
 
