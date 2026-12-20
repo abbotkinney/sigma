@@ -55,6 +55,8 @@ def list_council_boards():
 
 @router.post("/sessions", status_code=202)
 def create_council_session(request: CouncilSessionRequest, background_tasks: BackgroundTasks):
+    if not request.question.strip() or not request.context.strip() or not request.evidence_source.strip():
+        raise HTTPException(422, "Question, evidence packet, and evidence source must be nonblank")
     try:
         members = configured_seats(request.board)
     except (RuntimeError, ValueError) as exc:
