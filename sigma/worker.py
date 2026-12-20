@@ -42,7 +42,11 @@ def process_one():
     store.set_worker_lease(task_id, token)
     heartbeat.start()
     try:
-        run(job["intent"], task_id=task_id, contract_data=job["contract"])
+        if job["contract"].get("kind") == "ADVISORY_SHADOW_SESSION":
+            from .council import execute_council_task
+            execute_council_task(task_id, job["contract"])
+        else:
+            run(job["intent"], task_id=task_id, contract_data=job["contract"])
     except Exception:
         # A lost lease deliberately prevents this worker from overwriting the
         # current owner's state. The next lease holder will recover the task.
