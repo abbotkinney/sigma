@@ -12,6 +12,10 @@ def _members():
     ]
 
 
+def _evidence():
+    return [{"evidence_id": "ev-1", "kind": "CLAIM", "source": "test://fixture", "content": "Evidence packet"}]
+
+
 def _response(include_memo=False):
     result = {
         "position": "A bounded pilot is preferable.",
@@ -57,6 +61,7 @@ def test_core_runs_without_sigma_host_dependencies():
         task_id="task-1",
         complete=complete,
         emit=lambda kind, payload: events.append((kind, payload)),
+        evidence=_evidence(),
     )
 
     assert result["status"] == "SHADOW_COMPLETE"
@@ -82,6 +87,7 @@ def test_core_rejects_chair_memo_missing_required_sections():
             task_id="task-2",
             complete=complete,
             emit=lambda kind, payload: None,
+            evidence=_evidence(),
         )
 
 
