@@ -134,6 +134,16 @@ def test_council_api_runs_a_shadow_session_with_mocked_distinct_members(tmp_path
                 "strongest_counterargument": "No real model has reviewed this.",
                 "confidence": "LOW",
                 "questions_for_challenge": ["What is the rollback?"],
+                "decision_question": "Should we run a pilot?",
+                "outcome": "REVISE",
+                "independent_positions": [],
+                "evidence_and_assumptions": [],
+                "risks_and_failure_modes": [],
+                "recommendation_and_alternatives": [],
+                "confidence_and_unknowns": [],
+                "success_measure": "A bounded pilot meets its acceptance criteria.",
+                "dissent": [],
+                "owner_decision_required": True,
             }
             return {"content": json.dumps(payload), "tool_calls": []}
 
