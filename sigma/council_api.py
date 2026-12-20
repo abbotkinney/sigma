@@ -12,7 +12,7 @@ router = APIRouter(prefix="/api/council", tags=["council"])
 
 
 class CouncilSessionRequest(BaseModel):
-    board: str = Field(pattern="^(strategy|engineering)$")
+    board: str = Field(pattern="^(lweb|strategy|engineering)$")
     question: str = Field(min_length=3, max_length=12000)
     context: str = Field(default="", max_length=30000)
 
