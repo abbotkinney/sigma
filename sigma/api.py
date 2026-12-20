@@ -17,8 +17,10 @@ from . import store
 from .engine import contract, run
 from .mcp import Client, MCPError, discover, validate_endpoint_url
 from .providers import make
+from .council_api import router as council_router
 
 app = FastAPI(title="Sigma", description="Model-independent mediation runtime", version="0.3.0")
+app.include_router(council_router)
 _BOOTSTRAP_TASK = None
 
 
