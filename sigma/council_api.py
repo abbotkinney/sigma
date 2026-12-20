@@ -1,12 +1,14 @@
 """Authenticated HTTP routes for advisory-board shadow sessions."""
+import hashlib
+import json
 import os
 import uuid
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from . import store
-from .council import BOARDS, configured_seats, run_board_session
+from .council import BOARDS, configured_seats, execute_council_task
 
 router = APIRouter(prefix="/api/council", tags=["council"])
 
@@ -25,13 +27,6 @@ def _seat_status(board: str, seat_id: str, title: str, lens: str) -> dict:
     return {"id": seat_id, "title": title, "lens": lens, "model": model or None, "configured": bool(model and key_configured)}
 
 
-def _execute_session(task_id: str, board: str, question: str, context: str, evidence_source: str):
-    try:
-        run_board_session(board, question, context, task_id=task_id, evidence_source=evidence_source)
-    except Exception as exc:
-        result = {"status": "BLOCKED", "reason": str(exc)[:500], "authority": "ADVISORY_ONLY"}
-        store.update_task(task_id, "BLOCKED", result)
-        store.event(task_id, "CLOSED", result)
 
 
 @router.get("/boards")
@@ -54,7 +49,7 @@ def list_council_boards():
 
 
 @router.post("/sessions", status_code=202)
-def create_council_session(request: CouncilSessionRequest, background_tasks: BackgroundTasks):
+def create_council_session(request: CouncilSessionRequest, background_tasks: BackgroundTasks, http_request: Request):
     if not request.question.strip() or not request.context.strip() or not request.evidence_source.strip():
         raise HTTPException(422, "Question, evidence packet, and evidence source must be nonblank")
     try:
@@ -78,9 +73,23 @@ def create_council_session(request: CouncilSessionRequest, background_tasks: Bac
         "tools_enabled": False,
         "seats": [{"id": m["id"], "title": m["title"], "model": m["config"]["model"]} for m in members],
     }
-    store.save_task(task_id, request.question, contract)
-    store.event(task_id, "COUNCIL_QUEUED", {"board": request.board, "seat_count": len(members)})
-    background_tasks.add_task(_execute_session, task_id, request.board, request.question, request.context, request.evidence_source)
+    canonical = json.dumps(request.model_dump(), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    idempotency_key = http_request.headers.get("idempotency-key")
+    if idempotency_key and (len(idempotency_key) > 200 or not idempotency_key.strip()):
+        raise HTTPException(400, "Idempotency-Key must be 1-200 nonblank characters")
+    if os.getenv("SIGMA_DATABASE_URL"):
+        queued = store.enqueue_task(task_id, request.question, contract, digest, idempotency_key)
+        if queued.get("conflict"):
+            raise HTTPException(409, "Idempotency-Key was already used for a different Council request")
+        task_id = queued["task_id"]
+        if queued["status"] == "EXISTING":
+            return {"task_id": task_id, "status": "EXISTING", "board": request.board, "authority": "ADVISORY_ONLY"}
+        store.event(task_id, "COUNCIL_QUEUED", {"board": request.board, "seat_count": len(members)})
+    else:
+        store.queue_local_task(task_id, request.question, contract)
+        store.event(task_id, "COUNCIL_QUEUED", {"board": request.board, "seat_count": len(members)})
+        background_tasks.add_task(execute_council_task, task_id, contract)
     return {"task_id": task_id, "status": "QUEUED", "board": request.board, "authority": "ADVISORY_ONLY"}
 
 
