@@ -7,17 +7,17 @@ from sigma import council
 
 
 def _configure(monkeypatch, board="strategy"):
-    for index, (seat_id, _, _) in enumerate(council.BOARDS[board]["seats"]):
-        prefix = f"SIGMA_COUNCIL_{board.upper()}_{seat_id.upper()}"
-        monkeypatch.setenv(prefix + "_MODEL", f"model-{index}")
-        monkeypatch.setenv(prefix + "_API_KEY", f"test-key-{index}")
+    prefix = f"SIGMA_COUNCIL_{board.upper()}"
+    monkeypatch.setenv(prefix + "_MODEL", "shared-test-model")
+    monkeypatch.setenv(prefix + "_API_KEY", "shared-test-key")
 
 
-def test_configured_seats_requires_distinct_models(monkeypatch):
+def test_configured_seats_accepts_one_shared_board_configuration(monkeypatch):
     _configure(monkeypatch)
     seats = council.configured_seats("strategy")
     assert len(seats) == 5
-    assert len({seat["config"]["model"] for seat in seats}) == 5
+    assert {seat["config"]["model"] for seat in seats} == {"shared-test-model"}
+    assert {seat["config"]["api_key_env"] for seat in seats} == {"SIGMA_COUNCIL_STRATEGY_API_KEY"}
 
 
 def test_lweb_profile_reuses_harks_exact_five_role_contract(monkeypatch):
@@ -35,11 +35,16 @@ def test_lweb_profile_reuses_harks_exact_five_role_contract(monkeypatch):
     assert len(seats) == 5
     assert tuple(seat["id"] for seat in seats) == expected
 
-def test_duplicate_model_configuration_is_rejected(monkeypatch):
+def test_seat_specific_configuration_can_override_shared_board_defaults(monkeypatch):
     _configure(monkeypatch)
-    monkeypatch.setenv("SIGMA_COUNCIL_STRATEGY_LOVELACE_MODEL", "model-0")
-    with pytest.raises(RuntimeError, match="distinct"):
-        council.configured_seats("strategy")
+    monkeypatch.setenv("SIGMA_COUNCIL_STRATEGY_LOVELACE_MODEL", "specialist-model")
+    monkeypatch.setenv("SIGMA_COUNCIL_STRATEGY_LOVELACE_API_KEY", "specialist-key")
+    seats = council.configured_seats("strategy")
+    lovelace = next(seat for seat in seats if seat["id"] == "lovelace")
+    jobs = next(seat for seat in seats if seat["id"] == "jobs")
+    assert lovelace["config"]["model"] == "specialist-model"
+    assert lovelace["config"]["api_key_env"] == "SIGMA_COUNCIL_STRATEGY_LOVELACE_API_KEY"
+    assert jobs["config"]["model"] == "shared-test-model"
 
 
 def test_missing_server_side_credentials_fail_before_session_creation(tmp_path, monkeypatch):
@@ -96,9 +101,9 @@ def test_shadow_session_runs_independent_positions_and_one_challenge_round(tmp_p
     assert result["authority"] == "ADVISORY_ONLY"
     assert result["task_schema"] == "lweb.council.task/0.1"
     assert result["first_passes"][0]["provider"] == "openai_compatible"
-    assert result["first_passes"][0]["model"] == "model-0"
+    assert result["first_passes"][0]["model"] == "shared-test-model"
     assert result["challenge_round"][0]["provider"] == "openai_compatible"
-    assert result["challenge_round"][0]["model"] == "model-0"
+    assert result["challenge_round"][0]["model"] == "shared-test-model"
     assert result["evidence"][0]["source"] == "test://pilot-context"
     assert result["evidence"][0]["integrity"] == "UNVERIFIED"
     assert {"decision_question", "outcome", "independent_positions", "evidence_and_assumptions",
