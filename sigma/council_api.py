@@ -22,9 +22,11 @@ class CouncilSessionRequest(BaseModel):
 
 
 def _seat_status(board: str, seat_id: str, title: str, lens: str) -> dict:
-    prefix = f"SIGMA_COUNCIL_{board.upper()}_{seat_id.upper()}"
-    model = os.getenv(prefix + "_MODEL", "").strip()
-    key_configured = bool(os.getenv(prefix + "_API_KEY"))
+    shared = f"SIGMA_COUNCIL_{board.upper()}"
+    specific = f"{shared}_{seat_id.upper()}"
+    model = (os.getenv(specific + "_MODEL") or os.getenv(shared + "_MODEL") or "").strip()
+    key_env = specific + "_API_KEY" if os.getenv(specific + "_API_KEY") else shared + "_API_KEY"
+    key_configured = bool(os.getenv(key_env))
     return {"id": seat_id, "title": title, "lens": lens, "model": model or None, "configured": bool(model and key_configured)}
 
 
@@ -36,13 +38,11 @@ def list_council_boards():
     for board, definition in BOARDS.items():
         seats = [_seat_status(board, seat_id, title, lens) for seat_id, title, lens in definition["seats"]]
         configured = all(x["configured"] for x in seats)
-        distinct = len({(x["model"], os.getenv(f"SIGMA_COUNCIL_{board.upper()}_{x['id'].upper()}_BASE_URL", "https://api.openai.com/v1")) for x in seats}) == len(seats)
         result[board] = {
             "title": definition["title"],
-            "status": "READY_FOR_SHADOW_SESSION" if configured and distinct else "NOT_CONFIGURED",
+            "status": "READY_FOR_SHADOW_SESSION" if configured else "NOT_CONFIGURED",
             "configured_seats": sum(1 for x in seats if x["configured"]),
             "required_seats": len(seats),
-            "distinct_models": distinct,
             "seats": seats,
             "authority": "ADVISORY_ONLY",
         }
